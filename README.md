@@ -1,8 +1,3 @@
-Понял, принял! Убрал видеозвонки из реализованных, оставил только голосовые (как я понял из твоего кода, там пока только аудио-созвоны). И в Roadmap перенес видеозвонки обратно в планы.
-
-Вот исправленный вариант README:
-
-```markdown
 <div align="center">
 
 # FLASH MESSENGER
@@ -214,6 +209,3 @@ Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../r
 This project is distributed under the **Mozilla Public License 2.0 (MPL-2.0)**.
 See [LICENSE](./LICENSE) for details.
 </div>
-```
-
-Кидай в GitHub, и пусть репозиторий выглядит актуально! Если еще что-то по фичам надо поправить (например, стикеры или галерею), говори.
