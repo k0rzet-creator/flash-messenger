@@ -1,0 +1,392 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
+
+import '../core/errors.dart';
+import '../models/chat.dart';
+import '../models/message.dart';
+import '../models/server_profile.dart';
+import '../models/sticker.dart';
+import '../models/user.dart';
+
+class ServerInfo {
+  const ServerInfo({
+    required this.name,
+    required this.passwordRequired,
+    required this.registrationOpen,
+    required this.captchaEnabled,
+    this.captchaSiteKey,
+  });
+
+  final String name;
+  final bool passwordRequired;
+  final bool registrationOpen;
+  final bool captchaEnabled;
+  final String? captchaSiteKey;
+
+  factory ServerInfo.fromJson(Map<String, dynamic> json) {
+    return ServerInfo(
+      name: (json['name'] as String?)?.trim().isNotEmpty == true
+          ? json['name'] as String
+          : 'Flash',
+      passwordRequired: json['password_required'] == true,
+      registrationOpen: json['registration_open'] != false,
+      captchaEnabled: json['captcha_enabled'] == true,
+      captchaSiteKey: json['captcha_site_key'] as String?,
+    );
+  }
+}
+
+class AuthSession {
+  const AuthSession({required this.token, required this.user});
+
+  final String token;
+  final AppUser user;
+}
+
+class ApiClient {
+  ApiClient({required this.profile, this.token, this.connectToken});
+
+  final ServerProfile profile;
+  final String? token;
+  final String? connectToken;
+
+  late final Dio _dio = _createDio();
+
+  Dio _createDio() {
+    final dio = Dio(
+      BaseOptions(
+        baseUrl: profile.baseUrl,
+        connectTimeout: const Duration(seconds: 12),
+        receiveTimeout: const Duration(seconds: 20),
+        sendTimeout: const Duration(seconds: 20),
+        headers: const {'Accept': 'application/json'},
+      ),
+    );
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (token != null && token!.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          if (connectToken != null && connectToken!.isNotEmpty) {
+            options.headers['X-Connect-Token'] = connectToken;
+          }
+          handler.next(options);
+        },
+      ),
+    );
+    return dio;
+  }
+
+  Future<ServerInfo> serverInfo() => _guard(() async {
+    final response = await _dio.get('/api/server-info');
+    final data = response.data;
+    if (data is Map &&
+        (data.containsKey('password_required') ||
+            data.containsKey('registration_open'))) {
+      return ServerInfo.fromJson(data.cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер вернул неожиданный ответ');
+  });
+
+  Future<String> connect() => _guard(() async {
+    final response = await _dio.post(
+      '/api/connect',
+      data: {'password': profile.serverPassword},
+    );
+    final data = response.data;
+    if (data is Map && data['connect_token'] is String) {
+      return data['connect_token'] as String;
+    }
+    throw const ApiException('Сервер не выдал токен подключения');
+  });
+
+  Future<AuthSession> login({
+    required String username,
+    required String password,
+  }) => _guard(() async {
+    final response = await _dio.post(
+      '/api/login',
+      data: {'username': username, 'password': password, 'recaptcha_token': ''},
+    );
+    final data = response.data;
+    if (data is Map && data['token'] is String && data['user'] is Map) {
+      return AuthSession(
+        token: data['token'] as String,
+        user: AppUser.fromJson((data['user'] as Map).cast<String, dynamic>()),
+      );
+    }
+    throw const ApiException('Сервер вернул неожиданный ответ при входе');
+  });
+
+  Future<AuthSession> register({
+    required String username,
+    required String password,
+    required String displayName,
+  }) => _guard(() async {
+    final response = await _dio.post(
+      '/api/register',
+      data: {
+        'username': username,
+        'password': password,
+        'display_name': displayName,
+        'recaptcha_token': '',
+      },
+    );
+    final data = response.data;
+    if (data is Map && data['token'] is String && data['user'] is Map) {
+      return AuthSession(
+        token: data['token'] as String,
+        user: AppUser.fromJson((data['user'] as Map).cast<String, dynamic>()),
+      );
+    }
+    throw const ApiException('Сервер вернул неожиданный ответ при регистрации');
+  });
+
+  Future<AppUser> me() => _guard(() async {
+    final response = await _dio.get('/api/me');
+    final data = response.data;
+    if (data is Map) {
+      return AppUser.fromJson(data.cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер вернул неожиданный ответ');
+  });
+
+  Future<AppUser> fetchUser(String username) => _guard(() async {
+    final response = await _dio.get(
+      '/api/users/${Uri.encodeComponent(username)}',
+    );
+    final data = response.data;
+    if (data is Map) {
+      return AppUser.fromJson(data.cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер не вернул профиль');
+  });
+
+  Future<String> createDirectChat(String userId) => _guard(() async {
+    final response = await _dio.post(
+      '/api/chats/direct',
+      data: {'other_user_id': userId},
+    );
+    final data = response.data;
+    if (data is Map && data['chat_id'] is String) {
+      return data['chat_id'] as String;
+    }
+    throw const ApiException('Сервер не вернул чат');
+  });
+
+  Future<AppUser> updateProfile({
+    required String username,
+    required String displayName,
+    required String bio,
+  }) => _guard(() async {
+    final response = await _dio.post(
+      '/api/profile',
+      data: {'username': username, 'display_name': displayName, 'bio': bio},
+    );
+    final data = response.data;
+    if (data is Map && data['user'] is Map) {
+      return AppUser.fromJson((data['user'] as Map).cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер не вернул профиль');
+  });
+
+  Future<String> uploadAvatar(String path) => _guard(() async {
+    final form = FormData.fromMap({
+      'avatar': await MultipartFile.fromFile(path),
+    });
+    final response = await _dio.post('/api/profile/avatar', data: form);
+    final data = response.data;
+    if (data is Map && data['avatar_url'] is String) {
+      return data['avatar_url'] as String;
+    }
+    throw const ApiException('Сервер не вернул аватар');
+  });
+
+  Future<void> logout() => _guard(() async {
+    await _dio.post('/api/logout');
+  });
+
+  Future<void> deleteAccount() => _guard(() async {
+    await _dio.delete('/api/account');
+  });
+
+  Future<List<Chat>> fetchChats() => _guard(() async {
+    final response = await _dio.get('/api/chats');
+    final data = response.data;
+    if (data is! List) {
+      throw const ApiException('Сервер вернул неожиданный список чатов');
+    }
+    return data
+        .whereType<Map>()
+        .map((item) => Chat.fromJson(item.cast<String, dynamic>()))
+        .where((chat) => chat.id.isNotEmpty)
+        .toList(growable: false);
+  });
+
+  Future<List<Message>> fetchMessages(
+    String chatId, {
+    int limit = 100,
+    int before = 0,
+  }) => _guard(() async {
+    final response = await _dio.get(
+      '/api/messages/$chatId',
+      queryParameters: {'limit': limit, if (before > 0) 'before': before},
+    );
+    final data = response.data;
+    if (data is! Map || data['messages'] is! List) {
+      throw const ApiException('Сервер вернул неожиданную историю сообщений');
+    }
+    return (data['messages'] as List)
+        .whereType<Map>()
+        .map((item) => Message.fromJson(item.cast<String, dynamic>()))
+        .where((message) => message.id.isNotEmpty)
+        .toList(growable: false);
+  });
+
+  Future<List<int>> fetchChatKey(String chatId) => _guard(() async {
+    final response = await _dio.get('/api/chats/$chatId/key');
+    final data = response.data;
+    if (data is Map && data['chat_key'] is String) {
+      return base64Decode(data['chat_key'] as String);
+    }
+    throw const ApiException('Сервер не выдал ключ чата');
+  });
+
+  Future<Message> sendMessage({
+    required String chatId,
+    required String contentEncrypted,
+    required String iv,
+    String? fileId,
+    bool isSticker = false,
+    String? replyTo,
+  }) => _guard(() async {
+    final data = <String, dynamic>{
+      'chat_id': chatId,
+      'content_encrypted': contentEncrypted,
+      'iv': iv,
+      'is_sticker': isSticker ? 1 : 0,
+    };
+    if (fileId != null) data['file_id'] = fileId;
+    if (replyTo != null) data['reply_to'] = replyTo;
+    final response = await _dio.post('/api/messages', data: data);
+    final responseData = response.data;
+    if (responseData is Map) {
+      return Message.fromJson(responseData.cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер вернул неожиданный ответ');
+  });
+
+  Future<String> uploadFile({
+    required String chatId,
+    required String path,
+    required String fileName,
+  }) => _guard(() async {
+    final digest = await sha256.bind(File(path).openRead()).first;
+    final form = FormData.fromMap({
+      'chat_id': chatId,
+      'hash': digest.toString(),
+      'file': await MultipartFile.fromFile(path, filename: fileName),
+    });
+    final response = await _dio.post('/api/upload', data: form);
+    final data = response.data;
+    if (data is Map && data['file_id'] is String) {
+      return data['file_id'] as String;
+    }
+    throw const ApiException('Сервер не вернул файл');
+  });
+
+  Future<Uint8List> downloadFile(String fileId) => _guard(() async {
+    final response = await _dio.get<List<int>>(
+      '/api/files/$fileId',
+      options: Options(responseType: ResponseType.bytes),
+    );
+    return Uint8List.fromList(response.data ?? const []);
+  });
+
+  Future<Message?> fetchMessage(String chatId, String msgId) =>
+      _guard(() async {
+        final response = await _dio.get(
+          '/api/messages/$chatId/search',
+          queryParameters: {'q': msgId},
+        );
+        final data = response.data;
+        if (data is List && data.isNotEmpty && data.first is Map) {
+          return Message.fromJson((data.first as Map).cast<String, dynamic>());
+        }
+        return null;
+      });
+
+  Future<List<MessageReaction>> reactToMessage({
+    required String msgId,
+    required String emoji,
+  }) => _guard(() async {
+    final response = await _dio.post(
+      '/api/messages/react',
+      data: {'msg_id': msgId, 'emoji': emoji},
+    );
+    final data = response.data;
+    if (data is Map && data['reactions'] is List) {
+      return (data['reactions'] as List)
+          .whereType<Map>()
+          .map((item) => MessageReaction.fromJson(item.cast<String, dynamic>()))
+          .toList(growable: false);
+    }
+    return const [];
+  });
+
+  Future<List<StickerPack>> fetchStickerPacks() => _guard(() async {
+    final response = await _dio.get('/api/stickers/packs');
+    final data = response.data;
+    if (data is! List) {
+      throw const ApiException('Сервер не вернул стикеры');
+    }
+    return data
+        .whereType<Map>()
+        .map((item) => StickerPack.fromJson(item.cast<String, dynamic>()))
+        .where((pack) => pack.id.isNotEmpty)
+        .toList(growable: false);
+  });
+
+  Future<StickerPack> fetchStickerPackByFile(String fileId) => _guard(() async {
+    final response = await _dio.get(
+      '/api/stickers/by-file/${Uri.encodeComponent(fileId)}',
+    );
+    final data = response.data;
+    if (data is Map) {
+      return StickerPack.fromJson(data.cast<String, dynamic>());
+    }
+    throw const ApiException('Стикер-пак не найден');
+  });
+
+  Future<void> subscribeStickerPack(String packId) => _guard(() async {
+    await _dio.post('/api/stickers/packs/subscribe', data: {'pack_id': packId});
+  });
+
+  Future<void> markRead(String chatId) => _guard(() async {
+    await _dio.post('/api/chats/read', data: {'chat_id': chatId});
+  });
+
+  Future<void> setPinned(String chatId, bool pinned) => _guard(() async {
+    await _dio.post('/api/chats/pin', data: {'chat_id': chatId, 'pin': pinned});
+  });
+
+  Future<void> setBlocked(String chatId, bool blocked) => _guard(() async {
+    await _dio.post(
+      '/api/chats/block',
+      data: {'chat_id': chatId, 'block': blocked},
+    );
+  });
+
+  Future<T> _guard<T>(Future<T> Function() action) async {
+    try {
+      return await action();
+    } catch (error) {
+      throw mapApiError(error);
+    }
+  }
+}

@@ -1,0 +1,5 @@
+<resources>
+    <color name="ic_launcher_background">#050505</color>
+    <color name="flash_background">#050505</color>
+    <color name="flash_accent">#FF2D6F</color>
+</resources>
