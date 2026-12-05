@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Приглашение во Flash</title>
+<style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+    body { background: #08080a; color: #fff; height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .card { background: #0f0f12; border: 1px solid rgba(255,255,255,0.08); border-radius: 24px; padding: 40px; max-width: 400px; width: 100%; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,0.5); }
+    .avatar { width: 100px; height: 100px; border-radius: 50%; background: #ff2d6f; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 40px; font-weight: bold; overflow: hidden; }
+    h1 { font-size: 24px; font-weight: 800; margin-bottom: 10px; }
+    .username { color: #ff2d6f; font-size: 15px; margin-bottom: 15px; font-weight: 600; }
+    p { color: #8b8b96; font-size: 14px; line-height: 1.6; margin-bottom: 30px; }
+    .btn { display: block; width: 100%; background: #ff2d6f; color: #fff; text-decoration: none; padding: 16px; border-radius: 100px; font-weight: 700; font-size: 16px; transition: 0.2s; border: none; cursor: pointer; }
+    .btn:hover { background: #ff4585; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(255,45,111,0.3); }
+    .loading { margin-top: 20px; color: #8b8b96; font-size: 14px; display: none; }
+</style>
+</head>
+<body>
+
+<div class="card">
+    <div id="loader" class="loading" style="display: block;">Загрузка информации...</div>
+    <div id="content" style="display: none;">
+        <div id="chat-avatar" class="avatar">?</div>
+        <h1 id="chat-name">Название группы</h1>
+        <div id="chat-username" class="username">@username</div>
+        <p id="chat-bio">Описание группы</p>
+        <a id="open-btn" class="btn">Открыть во Flash</a>
+    </div>
+</div>
+
+<script>
+    const code = window.location.pathname.split('/join/')[1];
+    const serverOrigin = window.location.origin;
+    const openBtn = document.getElementById('open-btn');
+    const content = document.getElementById('content');
+    const loader = document.getElementById('loader');
+
+    // Сразу ставим правильную ссылку, которая перекинет в веб-версию
+    openBtn.href = `/web.html?invite=${code}`;
+
+    if (code) {
+        fetch(`/api/chats/invite-info?code=${code}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) {
+                    loader.textContent = "Ссылка недействительна или устарела.";
+                    return;
+                }
+                loader.style.display = 'none';
+                content.style.display = 'block';
+                
+                document.getElementById('chat-name').textContent = data.name;
+                document.getElementById('chat-username').textContent = data.username ? '@' + data.username : 'Закрытая группа';
+                document.getElementById('chat-bio').textContent = data.bio || 'Нет описания';
+                
+                const av = document.getElementById('chat-avatar');
+                if (data.avatar_url) {
+                    av.innerHTML = `<img src="${data.avatar_url}" style="width:100%;height:100%;object-fit:cover;">`;
+                } else {
+                    av.textContent = data.name[0].toUpperCase();
+                }
+            })
+            .catch(() => {
+                loader.textContent = "Ошибка загрузки данных.";
+            });
+    } else {
+        loader.textContent = "Неверная ссылка.";
+    }
+</script>
+</body>
+</html>
