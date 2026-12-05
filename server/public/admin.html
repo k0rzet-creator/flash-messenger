@@ -55,6 +55,7 @@
     <h1>Вход в админку</h1>
     <input type="text" id="username" placeholder="Username" autocomplete="off">
     <input type="password" id="password" placeholder="Пароль" autocomplete="off">
+    <input type="password" id="server-password" placeholder="Пароль сервера (если включён)" autocomplete="off">
     <button onclick="login()" style="width:100%; padding: 14px; font-size: 16px;">Войти</button>
     <div id="login-status" style="color: #ff2d6f; margin-top: 10px;"></div>
 </div>
@@ -148,6 +149,7 @@
     async function login() {
         const username = document.getElementById("username").value;
         const password = document.getElementById("password").value;
+        const serverPassword = document.getElementById("server-password")?.value || "";
         const status = document.getElementById("login-status");
 
         if (!username || !password) { status.textContent = "Заполни все поля"; return; }
@@ -155,7 +157,7 @@
         try {
             const res = await fetch(currentServer + "/api/connect", {
                 method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ password: "" })
+                body: JSON.stringify({ password: serverPassword })
             });
             const conn = await res.json();
 
@@ -201,6 +203,9 @@
         } catch (e) {}
     }
 
+    function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
+    function js(s) { return JSON.stringify(String(s)); }
+
     async function loadUsers() {
         try {
             const res = await fetch(currentServer + "/api/admin/users", {
@@ -211,22 +216,23 @@
             tbody.innerHTML = "";
             users.forEach(u => {
                 const tr = document.createElement("tr");
+                const uid = js(u.id);
                 tr.innerHTML = `
-                    <td>@${u.username}</td>
-                    <td>${u.display_name}</td>
+                    <td>@${esc(u.username)}</td>
+                    <td>${esc(u.display_name)}</td>
                     <td>${new Date(u.created_at).toLocaleDateString()}</td>
                     <td>
                         ${u.is_banned ? '<span class="badge banned">Бан</span>' : ''}
                         ${u.is_admin ? '<span class="badge admin">Админ</span>' : ''}
                     </td>
                     <td>
-                        ${u.badge ? `<span class="badge custom">${u.badge}</span>` : '—'}
-                        <button onclick="setBadge('${u.id}')" class="ghost" style="font-size:11px; padding:4px 8px; margin-left:5px;">✎</button>
+                        ${u.badge ? `<span class="badge custom">${esc(u.badge)}</span>` : '—'}
+                        <button onclick="setBadge(${uid})" class="ghost" style="font-size:11px; padding:4px 8px; margin-left:5px;">✎</button>
                     </td>
                     <td>
-                        <button onclick="toggleBan('${u.id}', ${u.is_banned})" class="${u.is_banned ? 'success' : 'danger'}">${u.is_banned ? 'Разбанить' : 'Забанить'}</button>
-                        <button onclick="togglePromote('${u.id}', ${u.is_admin})" class="ghost">${u.is_admin ? 'Снять админа' : 'Дать админку'}</button>
-                        <button onclick="deleteUser('${u.id}')" class="danger">Удалить</button>
+                        <button onclick="toggleBan(${uid}, ${u.is_banned})" class="${u.is_banned ? 'success' : 'danger'}">${u.is_banned ? 'Разбанить' : 'Забанить'}</button>
+                        <button onclick="togglePromote(${uid}, ${u.is_admin})" class="ghost">${u.is_admin ? 'Снять админа' : 'Дать админку'}</button>
+                        <button onclick="deleteUser(${uid})" class="danger">Удалить</button>
                     </td>
                 `;
                 tbody.appendChild(tr);
@@ -243,9 +249,9 @@
             const box = document.getElementById("tech-info");
             box.innerHTML = `
                 <div class="tech-row"><span>Uptime</span><span>${Math.floor(data.uptime / 60)} мин</span></div>
-                <div class="tech-row"><span>Память (RSS)</span><span>${data.memory_rss}</span></div>
-                <div class="tech-row"><span>Node.js</span><span>${data.node_version}</span></div>
-                <div class="tech-row"><span>Платформа</span><span>${data.platform}</span></div>
+                <div class="tech-row"><span>Память (RSS)</span><span>${esc(data.memory_rss)}</span></div>
+                <div class="tech-row"><span>Node.js</span><span>${esc(data.node_version)}</span></div>
+                <div class="tech-row"><span>Платформа</span><span>${esc(data.platform)}</span></div>
             `;
 
             const logsRes = await fetch(currentServer + "/api/admin/logs", {
@@ -258,8 +264,8 @@
                 const tr = document.createElement("tr");
                 tr.innerHTML = `
                     <td>${new Date(l.created_at).toLocaleString()}</td>
-                    <td>@${l.sender_name}</td>
-                    <td style="color:#4a4a55; font-size:11px;">${l.content_encrypted.slice(0, 30)}...</td>
+                    <td>@${esc(l.sender_name)}</td>
+                    <td style="color:#4a4a55; font-size:11px;">${esc(String(l.content_encrypted).slice(0, 30))}...</td>
                 `;
                 tbody.appendChild(tr);
             });
