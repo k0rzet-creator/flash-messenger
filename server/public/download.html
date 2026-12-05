@@ -409,53 +409,119 @@
     box-shadow: 0 2px 8px var(--accent-soft);
   }
 
+  /* ============================================================
+     WINDOWS: ТОЧНАЯ КОПИЯ titlebar.html ИЗ ELECTRON-КЛИЕНТА
+     ============================================================ */
   .window-3d {
-    width: 460px;
+    width: 480px;
     transform: rotateY(14deg) rotateX(6deg) rotateZ(2deg);
+    background: #0f0f12;
   }
   .window-3d:hover {
     transform: rotateY(6deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
   }
+  /* .titlebar — 1:1 из titlebar.css */
   .win-titlebar {
-    height: 38px;
-    background: rgba(255,255,255,0.04);
-    border-bottom: 1px solid rgba(255,255,255,0.06);
+    height: 36px;
+    background: #0f0f12;
     display: flex;
     align-items: center;
-    padding: 0 8px 0 14px;
-    gap: 8px;
+    justify-content: space-between;
+    padding: 0 8px 0 12px;
+    user-select: none;
+    flex-shrink: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    position: relative;
   }
-  .win-title {
+  .titlebar-left,
+  .titlebar-right {
     display: flex;
     align-items: center;
-    gap: 8px;
-    font-size: 12px;
-    font-weight: 700;
-    color: var(--white);
-  }
-  .win-title-mark {
-    width: 20px; height: 20px;
-    border-radius: 6px;
-    background: var(--accent);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 2px 8px var(--accent-soft);
-  }
-  .win-controls {
-    margin-left: auto;
-    display: flex;
     gap: 2px;
   }
-  .win-ctrl {
-    width: 34px; height: 26px;
-    display: flex; align-items: center; justify-content: center;
-    border-radius: 6px;
-    font-size: 12px;
-    color: var(--gray);
+  .titlebar-center {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
   }
-  .win-ctrl.close:hover { background: #ef4444; color: #fff; }
+  .tb-logo-mark {
+    width: 18px;
+    height: 18px;
+    background: #ff2d6f;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .tb-app-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    letter-spacing: 0.2px;
+    color: #ffffff;
+  }
+  .tb-nav-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
+    color: #8b8b96;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    padding: 0;
+  }
+  .tb-nav-btn:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+  }
+  .tb-nav-btn:active:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+    transform: scale(0.92);
+  }
+  .tb-nav-btn:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+  }
+  .tb-win-btn {
+    width: 36px;
+    height: 28px;
+    border-radius: 6px;
+    background: transparent;
+    border: none;
+    color: #8b8b96;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    padding: 0;
+  }
+  .tb-win-btn:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #ffffff;
+  }
+  .tb-win-btn:active {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .tb-win-btn-close:hover {
+    background: #ef4444;
+    color: #ffffff;
+  }
+  .tb-win-btn-close:active {
+    background: #dc2626;
+  }
+
   .win-body {
     display: flex;
     height: 340px;
+    background: #08080a;
   }
   .win-sidebar {
     width: 140px;
@@ -464,6 +530,7 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+    border-right: 1px solid rgba(255,255,255,0.04);
   }
   .win-search {
     height: 28px;
@@ -832,6 +899,7 @@
     </div>
   </div>
 
+  <!-- WINDOWS: 1:1 КОПИЯ titlebar.html -->
   <div class="dl-content-wrap" data-tab="windows">
     <div class="dl-platform">
       <div class="dl-content-text">
@@ -846,19 +914,60 @@
       <div class="dl-visual">
         <div class="visual-glow"></div>
         <div class="screen-3d window-3d">
+          <!-- ТОЧНАЯ КОПИЯ titlebar.html -->
           <div class="win-titlebar">
-            <div class="win-title">
-              <div class="win-title-mark">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white"/></svg>
-              </div>
-              Flash
+            <div class="titlebar-left">
+              <button class="tb-nav-btn" title="Назад" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19 12H5"/>
+                  <path d="m12 19-7-7 7-7"/>
+                </svg>
+              </button>
+              <button class="tb-nav-btn" title="Вперёд" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M5 12h14"/>
+                  <path d="m12 5 7 7-7 7"/>
+                </svg>
+              </button>
+              <button class="tb-nav-btn" title="Обновить">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                  <path d="M21 3v5h-5"/>
+                  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                  <path d="M8 16H3v5"/>
+                </svg>
+              </button>
             </div>
-            <div class="win-controls">
-              <div class="win-ctrl">—</div>
-              <div class="win-ctrl">□</div>
-              <div class="win-ctrl close">✕</div>
+
+            <div class="titlebar-center">
+              <div class="tb-logo-mark">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                  <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
+                </svg>
+              </div>
+              <span class="tb-app-title">Flash</span>
+            </div>
+
+            <div class="titlebar-right">
+              <button class="tb-win-btn" title="Свернуть">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                  <line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.2"/>
+                </svg>
+              </button>
+              <button class="tb-win-btn" title="Развернуть">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                  <rect x="1" y="1" width="8" height="8" fill="none" stroke="currentColor" stroke-width="1.2"/>
+                </svg>
+              </button>
+              <button class="tb-win-btn tb-win-btn-close" title="Закрыть">
+                <svg width="10" height="10" viewBox="0 0 10 10">
+                  <line x1="1" y1="1" x2="9" y2="9" stroke="currentColor" stroke-width="1.2"/>
+                  <line x1="9" y1="1" x2="1" y2="9" stroke="currentColor" stroke-width="1.2"/>
+                </svg>
+              </button>
             </div>
           </div>
+          <!-- КОНТЕНТ (webview) -->
           <div class="win-body">
             <div class="win-sidebar">
               <div class="win-search">Поиск...</div>
@@ -997,78 +1106,49 @@
     });
   });
 
-  const REPO = "k0rzet-creator/flash-messenger";
-  const API  = `https://api.github.com/repos/${REPO}/releases/latest`;
-
-  const PATTERNS = {
-    installer: /setup|installer/i,
-    portable:  /portable|potable/i,
-    apk:       /\.apk$/i,
-    zip:       /source|\.zip$/i
+  const DOWNLOADS = {
+    installer: {
+      url: "https://flash-msg.site/flash-windows-intaller.exe",
+      label: "Скачать .exe (Установщик)"
+    },
+    portable: {
+      url: "https://flash-msg.site/flash-windows-portable.zip",
+      label: "Скачать .zip (Портативная)"
+    },
+    apk: {
+      url: "https://flash-msg.site/flash-andriod.apk",
+      label: "Скачать .apk"
+    }
   };
 
-  function pickAsset(assets, regex) {
-    return assets.find(a => regex.test(a.name));
-  }
+  function setupDirectLinks() {
+    const map = {
+      "link-installer": DOWNLOADS.installer,
+      "link-portable": DOWNLOADS.portable,
+      "link-apk": DOWNLOADS.apk
+    };
 
-  function setLink(id, asset, label) {
-    const el = document.getElementById(id);
-    if (!el) return;
-    if (asset) {
-      el.href = asset.browser_download_url;
-      el.textContent = `${label} (${asset.name})`;
+    for (const [id, item] of Object.entries(map)) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      el.href = item.url;
+      el.textContent = item.label;
       el.removeAttribute("aria-disabled");
-    } else {
-      el.textContent = `${label} — не найден в релизе`;
-      el.href = "#";
-      el.setAttribute("aria-disabled", "true");
     }
+
+    // Если в верстке осталась кнопка link-zip, скрываем её, так как портативная версия теперь в .zip
+    const zipEl = document.getElementById("link-zip");
+    if (zipEl) {
+      zipEl.style.display = "none";
+    }
+
+    const winVer = document.getElementById("release-version-win");
+    const andVer = document.getElementById("release-version-and");
+    if (winVer) winVer.textContent = "Актуальная версия · Прямая загрузка";
+    if (andVer) andVer.textContent = "Актуальная версия · Прямая загрузка";
   }
 
-  async function loadRelease() {
-    try {
-      const res = await fetch(API, { headers: { "Accept": "application/vnd.github+json" } });
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const rel = await res.json();
-      const assets = rel.assets || [];
-
-      const tag = rel.tag_name || rel.name || "latest";
-      const date = rel.published_at ? new Date(rel.published_at).toLocaleDateString("ru-RU") : "";
-      const info = `Последний релиз: ${tag}${date ? " · " + date : ""}`;
-      document.getElementById("release-version-win").textContent = info;
-      document.getElementById("release-version-and").textContent = info;
-
-      setLink("link-installer", pickAsset(assets, PATTERNS.installer), "Скачать .exe (Установщик)");
-      setLink("link-portable",  pickAsset(assets, PATTERNS.portable),  "Скачать .exe (Портативная)");
-      setLink("link-apk", pickAsset(assets, PATTERNS.apk), "Скачать .apk");
-
-      const zipAsset = pickAsset(assets, PATTERNS.zip);
-      const zipEl = document.getElementById("link-zip");
-      if (zipAsset) {
-        zipEl.href = zipAsset.browser_download_url;
-        zipEl.textContent = `Скачать ${zipAsset.name}`;
-        zipEl.removeAttribute("aria-disabled");
-      } else {
-        zipEl.href = `https://github.com/${REPO}/archive/refs/tags/${encodeURIComponent(tag)}.zip`;
-        zipEl.textContent = `Скачать исходники (${tag}.zip)`;
-        zipEl.removeAttribute("aria-disabled");
-      }
-    } catch (e) {
-      console.error("Не удалось загрузить релиз:", e);
-      const info = "Не удалось получить данные о последнем релизе. Открой GitHub.";
-      document.getElementById("release-version-win").textContent = info;
-      document.getElementById("release-version-and").textContent = info;
-      ["link-installer","link-portable","link-apk","link-zip"].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.textContent = "Открыть GitHub";
-        el.href = `https://github.com/${REPO}/releases/latest`;
-        el.removeAttribute("aria-disabled");
-      });
-    }
-  }
-
-  loadRelease();
+  setupDirectLinks();
 </script>
 </body>
 </html>
