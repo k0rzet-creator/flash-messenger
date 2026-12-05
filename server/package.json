@@ -7,17 +7,21 @@
     "license": "GPL 2.0",
     "scripts": {
         "start": "node server.js",
-        "build": "pkg . --targets node18-win-x64 --output dist/flash-server.exe"
+        "build": "pkg . --targets node18-win-x64 --output dist/flash-server.exe",
+        "check": "node --check server.js && node --check public/app.js && node --check public/calls.js && node --check public/sw.js && node --check scripts/backup.js && node --check scripts/smoke-test.js && node --check scripts/make-icons.js",
+        "test": "node scripts/smoke-test.js",
+        "backup": "node scripts/backup.js"
     },
     "dependencies": {
         "bcryptjs": "^2.4.3",
-        "better-sqlite3": "^11.5.0",
+        "better-sqlite3": "^11.10.0",
         "cors": "^2.8.5",
         "dotenv": "^16.4.5",
         "express": "^4.21.0",
-        "firebase-admin": "^13.10.0",
+        "firebase-admin": "^12.1.0",
         "jsonwebtoken": "^9.0.2",
         "multer": "^2.5.0",
+        "web-push": "^3.6.7",
         "ws": "^8.18.0"
     },
     "devDependencies": {
