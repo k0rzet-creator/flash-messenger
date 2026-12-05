@@ -1,3 +1,8 @@
+Понял, принял! Убрал видеозвонки из реализованных, оставил только голосовые (как я понял из твоего кода, там пока только аудио-созвоны). И в Roadmap перенес видеозвонки обратно в планы.
+
+Вот исправленный вариант README:
+
+```markdown
 <div align="center">
 
 # FLASH MESSENGER
@@ -12,7 +17,8 @@ No ads. No tracking. Just you and your contacts.
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg?style=for-the-badge)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-ff2d6f?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/Electron-32+-ff2d6f?style=for-the-badge&logo=electron&logoColor=white)](https://electronjs.org)
-[![Version](https://img.shields.io/badge/Version-1.1.0--beta-ff2d6f?style=for-the-badge)](../../releases)
+[![Flutter](https://img.shields.io/badge/Flutter-3.0+-ff2d6f?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
+[![Version](https://img.shields.io/badge/Version-2.0.0--beta-ff2d6f?style=for-the-badge)](../../releases)
 
 </div>
 
@@ -39,6 +45,7 @@ There are no corporations reading your messages. No algorithms tracking your int
 - Server connection password
 - JWT authorization
 - No telemetry
+- **End-to-End Encryption** (in progress)
 
 </td>
 <td width="50%">
@@ -58,7 +65,8 @@ There are no corporations reading your messages. No algorithms tracking your int
 - Real-time delivery (WebSocket)
 - Minimal dependencies
 - SQLite local storage
-- **Push-notifications** (Firebase FCM)
+- **Push-notifications** (Firebase FCM + Web Push)
+- **WebRTC Voice Calls**
 
 </td>
 <td width="50%">
@@ -66,9 +74,11 @@ There are no corporations reading your messages. No algorithms tracking your int
 ### Cross-platform
 - Windows client (Electron)
 - Web version (PWA)
-- Android (Capacitor)
+- Android (Flutter)
 - **Stickers & Sticker Packs**
 - **Files & Media Gallery**
+- **Group Chats & Channels**
+- **Read receipts & replies**
 
 </td>
 </tr>
@@ -96,133 +106,114 @@ flash-messenger/
 │   ├── titlebar.html
 │   └── ...
 │
-├── android/                 # Android client (Capacitor)
-│   ├── package.json
-│   ├── capacitor.config.json
-│   └── android/             # Native Android project
+├── android/                 # Android client (Flutter)
+│   ├── pubspec.yaml
+│   └── lib/                 # Flutter source code
 │
 └── README.md
 ```
 
-Deploy the server
-<details> <summary><b>Windows</b></summary>
+---
 
-1. Install Node.js
-Download the LTS version from nodejs.org.
+## Deploy the server
 
-2. Configure
-cmd
+<details>
+<summary><b>Windows</b></summary>
 
-cd server
+1. **Install Node.js**  
+   Download the LTS version from [nodejs.org](https://nodejs.org).
 
-Rename server.json.example to server.json and fill in password, jwt_secret, connect_secret.
+2. **Configure**  
+   ```cmd
+   cd server
+   ```
+   Rename `server.json.example` to `server.json` and fill in `password`, `jwt_secret`, `connect_secret`.
 
-3. Install & run
-cmd
-
-npm install
-node server.js
-
-</details><details> <summary><b>Linux / macOS</b></summary>
-
-1. Install Node.js
-bash
-
-# Ubuntu / Debian
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# macOS
-brew install node
-
-2. Configure
-bash
-
-cd server
-cp server.json.example server.json
-nano server.json # or open -e server.json on macOS
-
-3. Install & run
-bash
-
-npm install
-node server.js
-
+3. **Install & run**  
+   ```cmd
+   npm install
+   node server.js
+   ```
 </details>
-Public server
+
+<details>
+<summary><b>Linux / macOS</b></summary>
+
+1. **Install Node.js**  
+   ```bash
+   # Ubuntu / Debian
+   curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+   sudo apt install -y nodejs
+
+   # macOS
+   brew install node
+   ```
+
+2. **Configure**  
+   ```bash
+   cd server
+   cp server.json.example server.json
+   nano server.json # or open -e server.json on macOS
+   ```
+
+3. **Install & run**  
+   ```bash
+   npm install
+   node server.js
+   ```
+</details>
+
+---
+
+## Public server
 
 The official Flash server is running at:
 
-    Web client: https://flash-msg.site/web.html
+- **Web client:** [https://flash-msg.site/web.html](https://flash-msg.site/web.html)
+- **Landing page:** [https://flash-msg.site](https://flash-msg.site)
 
-    Landing page: https://flash-msg.site
+---
 
-Windows & Android Clients
+## Windows & Android Clients
 
-Download the latest .exe (Windows) or .apk (Android) from Releases or from the official website.
-Roadmap
+Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../releases) or from the official website.
 
-    ☑
+---
 
-    Node.js server
-    ☑
+## Roadmap
 
-    AES-256-GCM encryption
-    ☑
+- [x] Node.js server
+- [x] AES-256-GCM encryption
+- [x] Electron Windows client
+- [x] Multi-server system
+- [x] Read receipts & replies
+- [x] Desktop & Mobile notifications (FCM + Web Push)
+- [x] Web version (PWA)
+- [x] Stickers & Sticker Packs
+- [x] Files, Media & Gallery Viewer
+- [x] Group chats and channels (roles, permissions, invites)
+- [x] Voice calls (WebRTC)
+- [ ] Android client (Flutter) — *In development*
+- [ ] Video calls (WebRTC)
+- [ ] Linux / macOS clients
+- [ ] E2EE (Signal Protocol)
 
-    Electron Windows client
-    ☑
+---
 
-    Multi-server system
-    ☑
+## Links
 
-    Read receipts & replies
-    ☑
+- **Website:** [flash-msg.site](https://flash-msg.site)
+- **Telegram channel:** [@flash_messenger](https://t.me/flash_messenger)
+- **MAX channel:** Flash on MAX
+- **Developer:** [@k0rz3t](https://t.me/k0rz3t)
 
-    Desktop & Mobile notifications
-    ☑
+---
 
-    Web version (PWA)
-    ☑
+## License
 
-    Android APK (Capacitor)
-    ☑
-
-    Stickers & Sticker Packs
-    ☑
-
-    Files, Media
-    ☑
-
-    Gallery Viewer
-    □
-    
-    Group chats and channels
-    □
-
-    Voice and video calls (WebRTC)
-    □
-
-    Linux / macOS clients
-    □
-
-    E2EE (Signal Protocol)
-
-Links
-
-    Website: flash-msg.site
-
-    Telegram channel: @flash_messenger
-
-    MAX channel: Flash on MAX
-
-    Developer: @k0rz3t
-
-License
-
-This project is distributed under the Mozilla Public License 2.0 (MPL-2.0).
-See LICENSE for details.
-<div align="center">
-
-Made by a 14-year-old with no budget and a bit of DeepSeek. Sorry for the AI slop.
+This project is distributed under the **Mozilla Public License 2.0 (MPL-2.0)**.
+See [LICENSE](./LICENSE) for details.
 </div>
+```
+
+Кидай в GitHub, и пусть репозиторий выглядит актуально! Если еще что-то по фичам надо поправить (например, стикеры или галерею), говори.
