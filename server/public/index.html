@@ -75,160 +75,29 @@
   .btn-ghost { display: inline-flex; align-items: center; gap: 10px; color: var(--white); text-decoration: none; padding: 18px 30px; border-radius: 100px; font-size: 16px; font-weight: 600; border: 1px solid var(--border); transition: all 0.25s; }
   .btn-ghost:hover { border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.03); }
 
-  /* ============================================================
-     КРАСИВЫЙ 3D-ТЕЛЕФОН В HERO (как в download.html → Android)
-     ============================================================ */
-  .hero-visual {
-    position: relative;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 560px;
-    perspective: 1600px;
-  }
-  .visual-glow {
-    position: absolute;
-    width: 340px;
-    height: 340px;
-    border-radius: 50%;
-    background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
-    filter: blur(50px);
-    z-index: 0;
-    pointer-events: none;
-    animation: pulseGlow 4s ease-in-out infinite;
-  }
-  @keyframes pulseGlow {
-    0%, 100% { transform: scale(1); opacity: 0.6; }
-    50% { transform: scale(1.15); opacity: 0.9; }
-  }
-  .screen-3d {
-    position: relative;
-    z-index: 1;
-    border-radius: 20px;
-    overflow: hidden;
-    background: linear-gradient(145deg, #1a1a24, #0d0d13);
-    border: 1px solid rgba(255,255,255,0.1);
-    box-shadow:
-      0 30px 80px -20px rgba(0,0,0,0.9),
-      0 0 0 1px rgba(255,45,111,0.1),
-      0 0 60px -10px var(--accent-soft);
-    transform-style: preserve-3d;
-    transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-  .screen-3d::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 40%);
-    pointer-events: none;
-    border-radius: inherit;
-  }
-  .phone-3d {
-    width: 260px;
-    height: 520px;
-    padding: 10px;
-    border-radius: 40px;
-    transform: rotateY(-10deg) rotateX(4deg) rotateZ(-2deg);
-    box-shadow:
-      0 40px 90px -20px rgba(0,0,0,0.95),
-      0 0 0 2px rgba(255,45,111,0.15),
-      0 0 80px -10px var(--accent-soft);
-  }
-  .phone-3d:hover {
-    transform: rotateY(-4deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
-  }
-  .phone-3d-screen {
-    width: 100%; height: 100%;
-    background: linear-gradient(180deg, #0f0f16 0%, #15151f 100%);
-    border-radius: 32px;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    position: relative;
-  }
-  .phone-notch {
-    position: absolute;
-    top: 8px; left: 50%; transform: translateX(-50%);
-    width: 84px; height: 16px;
-    background: #000;
-    border-radius: var(--r-pill);
-    z-index: 5;
-  }
-  .phone-chat-head {
-    padding: 42px 16px 14px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    border-bottom: 1px solid rgba(255,255,255,0.05);
-  }
-  .phone-av {
-    width: 36px; height: 36px;
-    border-radius: 50%;
-    background: var(--accent);
-    display: flex; align-items: center; justify-content: center;
-    position: relative;
-    box-shadow: 0 4px 12px var(--accent-soft);
-  }
-  .phone-av::after {
-    content: '';
-    position: absolute;
-    bottom: 0; right: 0;
-    width: 11px; height: 11px;
-    background: #22c55e;
-    border-radius: 50%;
-    border: 2px solid #0f0f16;
-  }
+  /* 3D-ТЕЛЕФОН */
+  .hero-visual { position: relative; display: flex; align-items: center; justify-content: center; min-height: 560px; perspective: 1600px; }
+  .visual-glow { position: absolute; width: 340px; height: 340px; border-radius: 50%; background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%); filter: blur(50px); z-index: 0; pointer-events: none; animation: pulseGlow 4s ease-in-out infinite; }
+  @keyframes pulseGlow { 0%, 100% { transform: scale(1); opacity: 0.6; } 50% { transform: scale(1.15); opacity: 0.9; } }
+  .screen-3d { position: relative; z-index: 1; border-radius: 20px; overflow: hidden; background: linear-gradient(145deg, #1a1a24, #0d0d13); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 30px 80px -20px rgba(0,0,0,0.9), 0 0 0 1px rgba(255,45,111,0.1), 0 0 60px -10px var(--accent-soft); transform-style: preserve-3d; transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  .screen-3d::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(255,255,255,0.08) 0%, transparent 40%); pointer-events: none; border-radius: inherit; }
+  .phone-3d { width: 260px; height: 520px; padding: 10px; border-radius: 40px; transform: rotateY(-10deg) rotateX(4deg) rotateZ(-2deg); box-shadow: 0 40px 90px -20px rgba(0,0,0,0.95), 0 0 0 2px rgba(255,45,111,0.15), 0 0 80px -10px var(--accent-soft); }
+  .phone-3d:hover { transform: rotateY(-4deg) rotateX(2deg) rotateZ(0deg) scale(1.02); }
+  .phone-3d-screen { width: 100%; height: 100%; background: linear-gradient(180deg, #0f0f16 0%, #15151f 100%); border-radius: 32px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .phone-notch { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); width: 84px; height: 16px; background: #000; border-radius: var(--r-pill); z-index: 5; }
+  .phone-chat-head { padding: 42px 16px 14px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .phone-av { width: 36px; height: 36px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; position: relative; box-shadow: 0 4px 12px var(--accent-soft); }
+  .phone-av::after { content: ''; position: absolute; bottom: 0; right: 0; width: 11px; height: 11px; background: #22c55e; border-radius: 50%; border: 2px solid #0f0f16; }
   .phone-chat-name { font-size: 14px; font-weight: 700; }
   .phone-chat-status { font-size: 11px; color: var(--accent); display: flex; align-items: center; gap: 4px; }
   .phone-chat-status::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-  .phone-chat-body {
-    flex: 1;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .phone-msg {
-    max-width: 78%;
-    padding: 9px 13px;
-    border-radius: 15px;
-    font-size: 12px;
-    line-height: 1.4;
-    color: var(--white);
-  }
-  .phone-msg.in {
-    background: #1a1a20;
-    align-self: flex-start;
-    border-bottom-left-radius: 4px;
-    color: var(--gray);
-  }
-  .phone-msg.out {
-    background: var(--accent);
-    align-self: flex-end;
-    border-bottom-right-radius: 4px;
-    font-weight: 600;
-    box-shadow: 0 4px 14px var(--accent-soft);
-  }
-  .phone-input-bar {
-    padding: 10px 12px 22px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .phone-input-field {
-    flex: 1;
-    height: 32px;
-    background: #1a1a20;
-    border: 1px solid rgba(255,255,255,0.06);
-    border-radius: var(--r-pill);
-  }
-  .phone-send {
-    width: 32px; height: 32px;
-    border-radius: 50%;
-    background: var(--accent);
-    display: flex; align-items: center; justify-content: center;
-    box-shadow: 0 4px 12px var(--accent-soft);
-  }
+  .phone-chat-body { flex: 1; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .phone-msg { max-width: 78%; padding: 9px 13px; border-radius: 15px; font-size: 12px; line-height: 1.4; color: var(--white); }
+  .phone-msg.in { background: #1a1a20; align-self: flex-start; border-bottom-left-radius: 4px; color: var(--gray); }
+  .phone-msg.out { background: var(--accent); align-self: flex-end; border-bottom-right-radius: 4px; font-weight: 600; box-shadow: 0 4px 14px var(--accent-soft); }
+  .phone-input-bar { padding: 10px 12px 22px; display: flex; gap: 8px; align-items: center; }
+  .phone-input-field { flex: 1; height: 32px; background: #1a1a20; border: 1px solid rgba(255,255,255,0.06); border-radius: var(--r-pill); }
+  .phone-send { width: 32px; height: 32px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px var(--accent-soft); }
 
   .marquee { position: relative; z-index: 1; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 22px 0; overflow: hidden; background: var(--bg-soft); }
   .marquee-track { display: flex; gap: 48px; white-space: nowrap; animation: scroll 40s linear infinite; width: max-content; }
@@ -262,13 +131,14 @@
   .security-content h2 { font-size: clamp(38px, 5vw, 68px); font-weight: 900; line-height: 1.02; margin-bottom: 24px; }
   .security-content h2 .accent { color: var(--accent); }
   .security-content > p { color: var(--gray); font-size: 17px; line-height: 1.7; margin-bottom: 40px; }
+  .security-content > p strong { color: var(--white); font-weight: 600; }
   .security-list { list-style: none; display: flex; flex-direction: column; gap: 22px; }
   .security-list li { display: flex; align-items: flex-start; gap: 16px; }
   .check { width: 28px; height: 28px; min-width: 28px; border-radius: 8px; background: var(--accent); display: flex; align-items: center; justify-content: center; margin-top: 2px; }
   .security-list strong { display: block; font-size: 16px; font-weight: 700; margin-bottom: 4px; }
   .security-list span { color: var(--gray); font-size: 14px; line-height: 1.5; }
   .security-visual { position: relative; height: 460px; display: flex; align-items: center; justify-content: center; }
-  .lock-circle { width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,45,111,0.18), transparent 70%); border: 1px solid rgba(255,45,111,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 80px rgba(255,45,111,0.35); animation: rotateSlow 20s linear infinite; }
+  .lock-circle { width: 240px; height: 240px; border-radius: 50%; background: radial-gradient(circle at 30% 30%, rgba(255,45,111,0.18), transparent 70%); border: 1px solid rgba(255,45,111,0.35); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 80px rgba(255,45,111,0.35); animation: rotateSlow 20s linear infinite; position: relative; }
   .lock-circle::before { content: ''; position: absolute; inset: -28px; border-radius: 50%; border: 1px dashed rgba(255,45,111,0.25); animation: rotateSlow 30s linear infinite reverse; }
   @keyframes rotateSlow { 100% { transform: rotate(360deg); } }
   .lock-icon { color: var(--accent); animation: rotateSlow 20s linear infinite reverse; filter: drop-shadow(0 0 30px rgba(255,45,111,0.6)); }
@@ -278,6 +148,7 @@
   .download-header h2 { font-size: clamp(36px, 4.5vw, 62px); font-weight: 900; line-height: 1.02; margin-bottom: 20px; }
   .download-header h2 .accent { color: var(--accent); font-style: italic; }
   .download-header p { color: var(--gray); font-size: 16px; line-height: 1.7; max-width: 600px; margin: 0 auto 28px; }
+  .download-header p strong { color: var(--white); font-weight: 600; }
   .download-actions { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
 
   footer { position: relative; z-index: 1; border-top: 1px solid var(--border); padding: 60px 40px 40px; max-width: 1240px; margin: 0 auto; }
@@ -339,7 +210,7 @@
   <div class="hero-content">
     <div class="hero-eyebrow"><span class="pulse"></span> Открытый исходный код</div>
     <h1>Просто.<br>Быстро.<br><span class="accent">Надёжно.</span></h1>
-    <p class="hero-sub"><strong>Flash</strong> — мессенджер нового поколения. Открытый код, <strong>сквозное AES-256-GCM</strong>, минимум зависимостей.</p>
+    <p class="hero-sub"><strong>Flash</strong> — мессенджер нового поколения. Открытый код, <strong>AES-256-GCM</strong>, минимум зависимостей.</p>
     <div class="hero-actions">
       <a href="download.html" class="btn-primary">Скачать бесплатно →</a>
       <a href="#features" class="btn-ghost">Как это работает?</a>
@@ -362,8 +233,8 @@
         <div class="phone-chat-body">
           <div class="phone-msg in">Уже поставил Flash?</div>
           <div class="phone-msg out">Да, летает быстро</div>
-          <div class="phone-msg in">Ключи только у тебя?</div>
-          <div class="phone-msg out">Да, сервер видит только шифр</div>
+          <div class="phone-msg in">Шифрование есть?</div>
+          <div class="phone-msg out">AES-256-GCM, текст шифруется на устройстве</div>
         </div>
         <div class="phone-input-bar">
           <div class="phone-input-field"></div>
@@ -397,10 +268,10 @@
   </div>
   <div class="features">
     <div class="feature"><div class="feature-num">01</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></div><h3>Открытый код</h3><p>Каждая строка доступна для проверки. <strong>Подними свой сервер</strong> или собери клиент.</p></div>
-    <div class="feature"><div class="feature-num">02</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Сквозное шифрование</h3><p>Сообщения шифруются <strong>AES-256-GCM</strong>. Сервер видит только шифр.</p></div>
-    <div class="feature"><div class="feature-num">03</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></div><h3>Мгновенная доставка</h3><p>Сообщения уходят <strong>прямо к собеседнику</strong> через WebSocket.</p></div>
+    <div class="feature"><div class="feature-num">02</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Шифрование AES-256-GCM</h3><p>Текст сообщений шифруется <strong>на твоём устройстве</strong> перед отправкой. Сервер хранит только шифротекст.</p></div>
+    <div class="feature"><div class="feature-num">03</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></div><h3>Мгновенная доставка</h3><p>Сообщения доставляются <strong>в реальном времени</strong> через WebSocket.</p></div>
     <div class="feature"><div class="feature-num">04</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Свои сервера</h3><p>Разверни сервер на своём железе. Приглашай только своих.</p></div>
-    <div class="feature"><div class="feature-num">05</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg></div><h3>Без рекламы</h3><p>Ноль метаданных, ноль трекеров. Только <strong>ты и твои собеседники</strong>.</p></div>
+    <div class="feature"><div class="feature-num">05</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg></div><h3>Без рекламы</h3><p>Никакой рекламы и трекеров. Только <strong>ты и твои собеседники</strong>.</p></div>
     <div class="feature"><div class="feature-num">06</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg></div><h3>Кроссплатформенность</h3><p>Windows, Android, веб. <strong>Один аккаунт</strong> — все устройства.</p></div>
   </div>
 </section>
@@ -409,10 +280,10 @@
   <div class="security">
     <div class="security-content">
       <div class="section-tag">Безопасность</div>
-      <h2>Твоя переписка —<br><span class="accent">только твоя.</span></h2>
-      <p>Шифрование происходит <strong>на твоём устройстве</strong> — ключи не покидают клиент.</p>
+      <h2>Твоя переписка —<br><span class="accent">под твоим контролем.</span></h2>
+      <p>Текст сообщений шифруется <strong>на твоём устройстве</strong> алгоритмом AES-256-GCM. Ключи чата хранятся на сервере — для максимальной приватности подними <strong>свой сервер</strong>.</p>
       <ul class="security-list">
-        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>End-to-end</strong><span>Ключ есть только у тебя</span></div></li>
+        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>AES-256-GCM</strong><span>Шифрование текста на клиенте</span></div></li>
         <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Свой сервер</strong><span>Ты решаешь, где хранятся данные</span></div></li>
         <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Без рекламы</strong><span>Никаких баннеров и сбора данных</span></div></li>
         <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Открытый код</strong><span>Весь код открыт — проверь сам</span></div></li>
@@ -471,7 +342,7 @@
     </div>
   </div>
   <div class="footer-bottom">
-    <div>© 2026 Flash Messenger. MPL 2.0 License.</div>
+    <div>© 2026 Flash Messenger. GPL 2.0 License.</div>
     <div>BY <span class="by">K0RZET</span></div>
   </div>
 </footer>
