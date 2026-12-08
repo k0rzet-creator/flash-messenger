@@ -1,0 +1,410 @@
+import { create } from "zustand";
+import type {
+    Account,
+    CallState,
+    Chat,
+    ChatInfo,
+    DecryptedMessage,
+    InviteInfo,
+    Personalization,
+    ReadMark,
+    ServerConfig,
+    StickerPack,
+    Toast,
+    User,
+    WsStatus,
+} from "./types";
+import { normalizeServerAddress } from "./lib/api";
+
+const STORAGE_KEY = "flash_web_v2";
+const LEGACY_KEY = "flash_state_v1";
+const PERSONALIZATION_KEY = "flash_web_personalization_v2";
+const LEGACY_PERSONALIZATION_KEY = "flash_personalization_v1";
+const DEFAULT_SERVER_URL = "https://flash-msg.site";
+
+interface PersistedState {
+    servers: ServerConfig[];
+    activeServerId: string | null;
+}
+
+interface Store {
+    ready: boolean;
+    authorized: boolean;
+
+    servers: ServerConfig[];
+    activeServerId: string | null;
+    account: Account | null;
+    user: User | null;
+
+    personalization: Personalization;
+    wsStatus: WsStatus;
+
+    chats: Chat[];
+    chatsLoading: boolean;
+    activeChatId: string | null;
+    chatInfo: ChatInfo | null;
+    messages: DecryptedMessage[];
+    messagesLoading: boolean;
+    hasMore: boolean;
+    readers: ReadMark[];
+    online: Record<string, true>;
+    typing: Record<string, string>;
+    stickerPacks: StickerPack[];
+    invite: InviteInfo | null;
+    pendingInvite: string | null;
+
+    call: CallState;
+    toasts: Toast[];
+
+    setReady: (v: boolean) => void;
+    setAuthorized: (v: boolean) => void;
+    setServers: (servers: ServerConfig[]) => void;
+    setActiveServer: (id: string) => void;
+    setSession: (account: Account | null, user: User | null) => void;
+    setUser: (user: User) => void;
+    updatePersonalization: (patch: Partial<Personalization>) => void;
+    setWsStatus: (s: WsStatus) => void;
+
+    setChats: (chats: Chat[]) => void;
+    setChatsLoading: (v: boolean) => void;
+    setActiveChatId: (id: string | null) => void;
+    setChatInfo: (info: ChatInfo | null) => void;
+    setMessages: (msgs: DecryptedMessage[]) => void;
+    appendMessages: (msgs: DecryptedMessage[]) => void;
+    patchMessage: (id: string, patch: Partial<DecryptedMessage>) => void;
+    removeMessage: (id: string) => void;
+    setMessagesLoading: (v: boolean) => void;
+    setHasMore: (v: boolean) => void;
+    setReaders: (r: ReadMark[]) => void;
+    setOnline: (id: string, online: boolean) => void;
+    setOnlineSnapshot: (ids: string[]) => void;
+    setTyping: (chatId: string, username: string | null) => void;
+    setStickerPacks: (p: StickerPack[]) => void;
+    setInvite: (i: InviteInfo | null) => void;
+    setPendingInvite: (code: string | null) => void;
+
+    setCall: (patch: Partial<CallState>) => void;
+    resetCall: () => void;
+
+    toast: (text: string, kind?: Toast["kind"]) => void;
+    dismissToast: (id: number) => void;
+}
+
+const DEFAULT_PERSONALIZATION: Personalization = {
+    accent: "#ff2d6f",
+    wallpaper: "default",
+    customWallpaper: "",
+    theme: "dark",
+};
+
+const EMPTY_CALL: CallState = {
+    phase: "idle",
+    callId: null,
+    peer: null,
+    isVideo: false,
+    isCaller: false,
+    muted: false,
+    cameraOff: false,
+    minimized: false,
+    startedAt: 0,
+};
+
+function readJSON<T>(key: string): T | null {
+    try {
+        const raw = localStorage.getItem(key);
+        return raw ? (JSON.parse(raw) as T) : null;
+    } catch {
+        return null;
+    }
+}
+
+function selfOrigin(): string | null {
+    try {
+        const o = window.location.origin;
+        if (!o || o === "null" || !/^https?:\/\//i.test(o)) return null;
+        return o.replace(/\/$/, "");
+    } catch {
+        return null;
+    }
+}
+
+function isDefaultOrigin(origin: string) {
+    try {
+        const o = new URL(origin);
+        const d = new URL(DEFAULT_SERVER_URL);
+        return o.protocol === d.protocol && o.hostname === d.hostname && (o.port || "") === (d.port || "");
+    } catch {
+        return false;
+    }
+}
+
+function newId() {
+    return crypto.randomUUID();
+}
+
+function loadPersisted(): PersistedState {
+    const modern = readJSON<PersistedState>(STORAGE_KEY);
+    if (modern && Array.isArray(modern.servers)) {
+        return { servers: modern.servers, activeServerId: modern.activeServerId ?? null };
+    }
+
+    // migrate the legacy client state, so users keep their accounts and servers
+    const legacy = readJSON<{
+        servers?: Array<{
+            id: string;
+            address: string;
+            password?: string;
+            account?: Account | null;
+            auto_login?: boolean;
+        }>;
+        active_server_id?: string | null;
+    }>(LEGACY_KEY);
+    if (legacy && Array.isArray(legacy.servers)) {
+        return {
+            servers: legacy.servers.map((s) => ({
+                id: s.id || newId(),
+                address: normalizeServerAddress(s.address),
+                password: s.password || "",
+                autoLogin: s.auto_login !== false,
+                account: s.account || null,
+            })),
+            activeServerId: legacy.active_server_id ?? null,
+        };
+    }
+    return { servers: [], activeServerId: null };
+}
+
+function loadPersonalization(): Personalization {
+    const modern = readJSON<Partial<Personalization>>(PERSONALIZATION_KEY);
+    const legacy = readJSON<Partial<Personalization>>(LEGACY_PERSONALIZATION_KEY);
+    const p = modern || legacy;
+    if (!p) return { ...DEFAULT_PERSONALIZATION };
+    return {
+        accent: p.accent || DEFAULT_PERSONALIZATION.accent,
+        wallpaper: p.wallpaper || "default",
+        customWallpaper: p.customWallpaper || "",
+        theme: p.theme === "light" ? "light" : "dark",
+    };
+}
+
+function initialServers(): PersistedState {
+    const persisted = loadPersisted();
+    const servers = [...persisted.servers];
+    const defaultAddr = normalizeServerAddress(DEFAULT_SERVER_URL);
+    let defaultServer = servers.find((s) => normalizeServerAddress(s.address) === defaultAddr);
+    if (!defaultServer) {
+        defaultServer = {
+            id: newId(),
+            address: DEFAULT_SERVER_URL,
+            password: "",
+            autoLogin: true,
+            account: null,
+        };
+        servers.unshift(defaultServer);
+    }
+
+    const origin = selfOrigin();
+    let own: ServerConfig | undefined;
+    if (origin && !isDefaultOrigin(origin)) {
+        const norm = normalizeServerAddress(origin);
+        own = servers.find((s) => normalizeServerAddress(s.address) === norm);
+        if (!own) {
+            own = { id: newId(), address: origin, password: "", autoLogin: true, account: null };
+            servers.unshift(own);
+        }
+    }
+
+    const activeId =
+        own?.id ??
+        (persisted.activeServerId && servers.some((s) => s.id === persisted.activeServerId)
+            ? persisted.activeServerId
+            : defaultServer.id);
+
+    return { servers, activeServerId: activeId };
+}
+
+function persist(state: Pick<Store, "servers" | "activeServerId">) {
+    try {
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ servers: state.servers, activeServerId: state.activeServerId })
+        );
+    } catch {
+        /* ignore quota errors */
+    }
+}
+
+function persistPersonalization(p: Personalization) {
+    try {
+        localStorage.setItem(PERSONALIZATION_KEY, JSON.stringify(p));
+    } catch {
+        /* ignore quota errors */
+    }
+}
+
+function hexToRgba(hex: string, alpha: number) {
+    const h = hex.replace("#", "");
+    if (!/^[0-9a-f]{6}$/i.test(h)) return `rgba(255, 45, 111, ${alpha})`;
+    return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${alpha})`;
+}
+
+function lighten(hex: string, amount: number) {
+    const h = hex.replace("#", "");
+    if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
+    const r = Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) + (255 - parseInt(h.slice(0, 2), 16)) * amount));
+    const g = Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) + (255 - parseInt(h.slice(2, 4), 16)) * amount));
+    const b = Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) + (255 - parseInt(h.slice(4, 6), 16)) * amount));
+    return "#" + [r, g, b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+
+export function applyPersonalization(p: Personalization) {
+    const root = document.documentElement;
+    root.style.setProperty("--accent", p.accent);
+    root.style.setProperty("--accent-hover", lighten(p.accent, 0.15));
+    root.style.setProperty("--accent-soft", hexToRgba(p.accent, 0.18));
+    root.classList.toggle("light", p.theme === "light");
+    root.style.colorScheme = p.theme;
+
+    let wallpaper = "none";
+    if (p.wallpaper === "custom" && p.customWallpaper) wallpaper = `url(${p.customWallpaper})`;
+    else {
+        const presets: Record<string, string> = {
+            default: "none",
+            light: "#f5f5f7",
+            dark: "#0a0a10",
+            night: "#10121a",
+            plum: "#1a1020",
+            ocean: "#0b1a22",
+            forest: "#0f1a12",
+            wine: "#1f0f14",
+            graphite: "#151515",
+        };
+        wallpaper = presets[p.wallpaper] || "none";
+    }
+    root.style.setProperty("--chat-wallpaper", wallpaper);
+
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", p.theme === "light" ? "#f3f3f7" : "#08080a");
+}
+
+const initialState = initialServers();
+const personalization = loadPersonalization();
+
+let toastId = 0;
+
+export const useStore = create<Store>()((set, get) => ({
+    ready: false,
+    authorized: false,
+
+    servers: initialState.servers,
+    activeServerId: initialState.activeServerId,
+    account: null,
+    user: null,
+
+    personalization,
+    wsStatus: "idle",
+
+    chats: [],
+    chatsLoading: false,
+    activeChatId: null,
+    chatInfo: null,
+    messages: [],
+    messagesLoading: false,
+    hasMore: false,
+    readers: [],
+    online: {},
+    typing: {},
+    stickerPacks: [],
+    invite: null,
+    pendingInvite: null,
+
+    call: { ...EMPTY_CALL },
+    toasts: [],
+
+    setReady: (v) => set({ ready: v }),
+    setAuthorized: (v) => set({ authorized: v }),
+
+    setServers: (servers) => {
+        set({ servers });
+        persist(get());
+    },
+    setActiveServer: (id) => {
+        set({ activeServerId: id });
+        persist(get());
+    },
+    setSession: (account, user) => {
+        const state = get();
+        const servers = state.servers.map((s) =>
+            s.id === state.activeServerId ? { ...s, account: account ? { ...account, user: user || account.user } : null } : s
+        );
+        set({ account, user, servers });
+        persist(get());
+    },
+    setUser: (user) => {
+        const state = get();
+        const account = state.account ? { ...state.account, user } : null;
+        const servers = state.servers.map((s) =>
+            s.id === state.activeServerId && s.account ? { ...s, account: { ...s.account, user } } : s
+        );
+        set({ user, account, servers });
+        persist(get());
+    },
+    updatePersonalization: (patch) => {
+        const next = { ...get().personalization, ...patch };
+        applyPersonalization(next);
+        persistPersonalization(next);
+        set({ personalization: next });
+    },
+    setWsStatus: (wsStatus) => set({ wsStatus }),
+
+    setChats: (chats) => set({ chats }),
+    setChatsLoading: (chatsLoading) => set({ chatsLoading }),
+    setActiveChatId: (activeChatId) => set({ activeChatId }),
+    setChatInfo: (chatInfo) => set({ chatInfo }),
+    setMessages: (messages) => set({ messages }),
+    appendMessages: (msgs) =>
+        set((s) => {
+            const ids = new Set(s.messages.map((m) => m.id));
+            return { messages: [...s.messages, ...msgs.filter((m) => !ids.has(m.id))] };
+        }),
+    patchMessage: (id, patch) =>
+        set((s) => ({ messages: s.messages.map((m) => (m.id === id ? { ...m, ...patch } : m)) })),
+    removeMessage: (id) => set((s) => ({ messages: s.messages.filter((m) => m.id !== id) })),
+    setMessagesLoading: (messagesLoading) => set({ messagesLoading }),
+    setHasMore: (hasMore) => set({ hasMore }),
+    setReaders: (readers) => set({ readers }),
+    setOnline: (id, online) =>
+        set((s) => {
+            const next = { ...s.online };
+            if (online) next[id] = true;
+            else delete next[id];
+            return { online: next };
+        }),
+    setOnlineSnapshot: (ids) => {
+        const next: Record<string, true> = {};
+        ids.forEach((id) => (next[id] = true));
+        set({ online: next });
+    },
+    setTyping: (chatId, username) =>
+        set((s) => {
+            const next = { ...s.typing };
+            if (username) next[chatId] = username;
+            else delete next[chatId];
+            return { typing: next };
+        }),
+    setStickerPacks: (stickerPacks) => set({ stickerPacks }),
+    setInvite: (invite) => set({ invite }),
+    setPendingInvite: (pendingInvite) => set({ pendingInvite }),
+
+    setCall: (patch) => set((s) => ({ call: { ...s.call, ...patch } })),
+    resetCall: () => set({ call: { ...EMPTY_CALL } }),
+
+    toast: (text, kind = "info") => {
+        const id = ++toastId;
+        set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
+        window.setTimeout(() => {
+            set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) }));
+        }, 3200);
+    },
+    dismissToast: (id) => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })),
+}));

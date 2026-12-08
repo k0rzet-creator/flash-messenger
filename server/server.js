@@ -210,15 +210,18 @@ function checkMagicBytes(filePath, allowedTypes) {
         if (bytesRead < 4) return false;
         const hex = buffer.toString('hex').toUpperCase();
         const ascii8 = buffer.toString('ascii', 8, Math.min(12, bytesRead));
+        const ftyp = buffer.toString('ascii', 4, 8) === 'ftyp';
 
         if (allowedTypes.includes('image')) {
             if (hex.startsWith('89504E47')) return true;                       // PNG
             if (hex.startsWith('FFD8FF')) return true;                          // JPEG
             if (hex.startsWith('47494638')) return true;                        // GIF
             if (hex.startsWith('52494646') && ascii8 === 'WEBP') return true;   // WebP
+            // HEIC/HEIF/AVIF (iPhone/macOS photos and modern Android)
+            if (ftyp && ['heic', 'heix', 'hevc', 'heim', 'heis', 'hevm', 'hevs', 'mif1', 'msf1', 'avif', 'avis'].includes(ascii8)) return true;
         }
         if (allowedTypes.includes('video')) {
-            if (hex.startsWith('00000018') || hex.startsWith('00000020')) return true; // MP4
+            if (ftyp) return true;                                             // MP4/MOV/M4V
             if (hex.startsWith('1A45DFA3')) return true;                       // WebM/MKV
             if (hex.startsWith('52494646') && ascii8 === 'AVI ') return true;   // AVI
         }
@@ -276,6 +279,13 @@ app.use((req, res, next) => {
     res.setHeader("Referrer-Policy", "no-referrer");
     res.setHeader("X-Frame-Options", "DENY");
     res.setHeader("Permissions-Policy", "geolocation=(), microphone=(self), camera=(self)");
+    res.setHeader(
+        "Content-Security-Policy",
+        "default-src 'self'; script-src 'self' 'unsafe-inline' https://www.google.com https://www.gstatic.com; " +
+        "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob:; " +
+        "connect-src 'self' https: wss: ws:; font-src 'self' data:; frame-src https://www.google.com; " +
+        "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    );
     next();
 });
 app.use(express.json({ limit: "10mb" }));
@@ -512,7 +522,19 @@ app.get("/api/search", auth, (req, res) => {
     if (!q) return res.json([]);
 
     if (type === 'users') return res.json(db.prepare("SELECT id, username, display_name, avatar_url, bio FROM users WHERE username LIKE ? LIMIT 20").all(`%${q}%`));
-    if (type === 'chats') return res.json(db.prepare(`SELECT DISTINCT c.id, c.name, c.type, c.avatar_url, c.bio FROM chats c JOIN chat_members cm ON cm.chat_id = c.id WHERE cm.user_id = ? AND c.name LIKE ?`).all(req.userId, `%${q}%`));
+    if (type === 'chats') return res.json(db.prepare(`
+        SELECT DISTINCT c.id, c.name, c.type, c.avatar_url, c.bio, c.username
+        FROM chats c JOIN chat_members cm ON cm.chat_id = c.id
+        WHERE cm.user_id = ? AND (
+            c.name LIKE ? OR c.username LIKE ? OR (
+                c.type = 'direct' AND EXISTS (
+                    SELECT 1 FROM chat_members cm2 JOIN users u ON u.id = cm2.user_id
+                    WHERE cm2.chat_id = c.id AND cm2.user_id != ? AND (u.username LIKE ? OR u.display_name LIKE ?)
+                )
+            )
+        )
+        LIMIT 30
+    `).all(req.userId, `%${q}%`, `%${q}%`, req.userId, `%${q}%`, `%${q}%`));
     if (type === 'groups' || type === 'channels') {
         const ctype = type === 'groups' ? 'group' : 'channel';
         return res.json(db.prepare("SELECT id, name, username, avatar_url, bio, is_public FROM chats WHERE type = ? AND (username LIKE ? OR name LIKE ?) AND is_public = 1 LIMIT 20").all(ctype, `%${q}%`, `%${q}%`));
@@ -795,7 +817,7 @@ app.post("/api/messages/pin", auth, (req, res) => {
     const member = db.prepare("SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?").get(msg.chat_id, req.userId);
     if (!member) return res.status(403).json({ error: "not_member" });
     if (member.role !== 'admin') return res.status(403).json({ error: "no_rights" });
-    db.prepare("UPDATE messages SET is_pinned = is_pinned ? 0 : 1 WHERE id = ?").run(msgId);
+    db.prepare("UPDATE messages SET is_pinned = CASE WHEN is_pinned = 1 THEN 0 ELSE 1 END WHERE id = ?").run(msgId);
     broadcast(msg.chat_id, { type: "message_pinned", msg_id: msgId });
     res.json({ ok: true });
 });
@@ -945,8 +967,19 @@ app.post("/api/push/subscribe", rateLimitMiddleware("push_subscribe", 20, 360000
 });
 app.post("/api/push/unsubscribe", auth, (req, res) => {
     const endpoint = cleanString(req.body.endpoint, 1000);
-    if (endpoint) db.prepare("DELETE FROM push_tokens WHERE user_id = ? AND token = ?").run(req.userId, endpoint);
-    else db.prepare("DELETE FROM push_tokens WHERE user_id = ? AND platform = 'web'").run(req.userId);
+    if (endpoint) {
+        // push_tokens.token stores the whole subscription JSON, not the bare endpoint.
+        const rows = db.prepare("SELECT rowid AS rid, token FROM push_tokens WHERE user_id = ? AND platform = 'web'").all(req.userId);
+        for (const row of rows) {
+            try {
+                if (JSON.parse(row.token)?.endpoint === endpoint) {
+                    db.prepare("DELETE FROM push_tokens WHERE rowid = ?").run(row.rid);
+                }
+            } catch (e) { /* ignore malformed rows */ }
+        }
+    } else {
+        db.prepare("DELETE FROM push_tokens WHERE user_id = ? AND platform = 'web'").run(req.userId);
+    }
     res.json({ ok: true });
 });
 
@@ -1050,6 +1083,18 @@ app.post("/api/stickers/add", auth, upload.single("sticker"), (req, res) => {
     const stickerId = uuid();
     db.prepare("INSERT INTO stickers (id, pack_id, file_id, created_at) VALUES (?, ?, ?, ?)").run(stickerId, packId, fileId, Date.now());
     res.json({ id: stickerId, file_id: fileId });
+});
+
+app.post("/api/stickers/delete", auth, (req, res) => {
+    const stickerId = cleanString(req.body.sticker_id, 64);
+    const packId = cleanString(req.body.pack_id, 64);
+    if (!stickerId) return res.status(400).json({ error: "missing_fields" });
+    const sticker = db.prepare("SELECT s.id, s.pack_id, s.file_id, sp.creator_id FROM stickers s JOIN sticker_packs sp ON sp.id = s.pack_id WHERE s.id = ?").get(stickerId);
+    if (!sticker) return res.status(404).json({ error: "not_found" });
+    if (packId && sticker.pack_id !== packId) return res.status(400).json({ error: "not_pack" });
+    if (sticker.creator_id !== req.userId) return res.status(403).json({ error: "not_creator" });
+    db.prepare("DELETE FROM stickers WHERE id = ?").run(stickerId);
+    res.json({ ok: true });
 });
 
 // ============================================
@@ -1163,6 +1208,11 @@ wss.on("connection", (ws, req) => {
     if (!clients.has(userId)) clients.set(userId, new Set());
     clients.get(userId).add(ws);
     broadcastAll({ type: "presence", user_id: userId, status: "online" });
+    // Send the current presence snapshot to the freshly connected client so a reload
+    // does not lose who is online until the next presence event.
+    try {
+        ws.send(JSON.stringify({ type: "presence_snapshot", user_ids: Array.from(clients.keys()) }));
+    } catch (e) { /* ignore */ }
 
     const pingInterval = setInterval(() => {
         if (ws.readyState === 1) try { ws.ping(); } catch(e) {}

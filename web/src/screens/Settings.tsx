@@ -1,0 +1,477 @@
+import { useRef, useState } from "react";
+import { useStore } from "../store";
+import { useUi } from "../uiStore";
+import { Icon } from "../components/Icons";
+import { Avatar, Modal } from "../components/ui";
+import { api } from "../lib/api";
+import { translateError } from "../lib/errors";
+import { disablePush, enablePush, pushPermission, pushSupported } from "../lib/push";
+import {
+    addServer,
+    logout,
+    refreshMe,
+    removeServer,
+    selectServer,
+    uploadAvatar,
+} from "../lib/session";
+
+const ACCENTS = [
+    { name: "Flash", value: "#ff2d6f" },
+    { name: "Океан", value: "#0ea5e9" },
+    { name: "Изумруд", value: "#10b981" },
+    { name: "Аметист", value: "#8b5cf6" },
+    { name: "Закат", value: "#f97316" },
+    { name: "Золото", value: "#eab308" },
+    { name: "Малина", value: "#e11d48" },
+    { name: "Лаванда", value: "#a78bfa" },
+];
+
+const WALLPAPERS = [
+    { id: "default", label: "По умолчанию", value: "transparent" },
+    { id: "light", label: "Светлый", value: "#f5f5f7" },
+    { id: "dark", label: "Тёмный", value: "#0a0a10" },
+    { id: "night", label: "Ночной", value: "#10121a" },
+    { id: "plum", label: "Сливовый", value: "#1a1020" },
+    { id: "ocean", label: "Океан", value: "#0b1a22" },
+    { id: "forest", label: "Лес", value: "#0f1a12" },
+    { id: "wine", label: "Вино", value: "#1f0f14" },
+    { id: "graphite", label: "Графит", value: "#151515" },
+];
+
+async function downscaleImage(file: File, max = 1600): Promise<string> {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("canvas_unavailable");
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.82);
+}
+
+export function Settings() {
+    const open = useUi((s) => s.settingsOpen);
+    const close = useUi((s) => s.closeSettings);
+    if (!open) return null;
+    return <SettingsInner onClose={close} />;
+}
+
+function SettingsInner({ onClose }: { onClose: () => void }) {
+    const user = useStore((s) => s.user);
+    const servers = useStore((s) => s.servers);
+    const activeServerId = useStore((s) => s.activeServerId);
+    const personalization = useStore((s) => s.personalization);
+    const updatePersonalization = useStore((s) => s.updatePersonalization);
+
+    const [tab, setTab] = useState<"profile" | "appearance" | "servers" | "about">("profile");
+    const [username, setUsername] = useState(user?.username || "");
+    const [displayName, setDisplayName] = useState(user?.display_name || "");
+    const [bio, setBio] = useState(user?.bio || "");
+    const [status, setStatus] = useState("");
+    const [statusError, setStatusError] = useState(false);
+    const [pushOn, setPushOn] = useState(pushPermission() === "granted");
+    const [addServerOpen, setAddServerOpen] = useState(false);
+    const avatarInput = useRef<HTMLInputElement>(null);
+    const wallpaperInput = useRef<HTMLInputElement>(null);
+
+    async function saveProfile() {
+        setStatus("Сохранение…");
+        setStatusError(false);
+        try {
+            const clean = username.trim().toLowerCase().replace(/[^a-z0-9_]/g, "");
+            if (clean.length < 3) throw new Error("username_too_short");
+            await api("/api/profile", {
+                method: "POST",
+                body: JSON.stringify({ username: clean, display_name: displayName, bio }),
+            });
+            await refreshMe();
+            setStatus("Сохранено");
+        } catch (e) {
+            setStatusError(true);
+            setStatus(translateError((e as Error).message));
+        }
+    }
+
+    async function onAvatar(file?: File | null) {
+        if (!file) return;
+        try {
+            await uploadAvatar(file);
+            useStore.getState().toast("Аватарка обновлена", "success");
+        } catch (e) {
+            useStore.getState().toast(translateError((e as Error).message), "error");
+        }
+    }
+
+    async function onWallpaper(file?: File | null) {
+        if (!file) return;
+        try {
+            const data = await downscaleImage(file);
+            updatePersonalization({ wallpaper: "custom", customWallpaper: data });
+        } catch {
+            useStore.getState().toast("Не удалось обработать изображение", "error");
+        }
+    }
+
+    return (
+        <Modal title="Настройки" onClose={onClose} wide>
+            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
+                {[
+                    { id: "profile", label: "Профиль" },
+                    { id: "appearance", label: "Оформление" },
+                    { id: "servers", label: "Серверы" },
+                    { id: "about", label: "О приложении" },
+                ].map((item) => (
+                    <button
+                        key={item.id}
+                        className={`chip${tab === item.id ? " active" : ""}`}
+                        onClick={() => setTab(item.id as typeof tab)}
+                    >
+                        {item.label}
+                    </button>
+                ))}
+            </div>
+
+            {tab === "profile" && (
+                <>
+                    <div className="settings-profile-head">
+                        <input
+                            ref={avatarInput}
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={(e) => void onAvatar(e.target.files?.[0])}
+                        />
+                        <button className="avatar-editable" onClick={() => avatarInput.current?.click()}>
+                            <Avatar user={user} size="lg" />
+                            <span className="cam">
+                                <Icon name="camera" size={20} />
+                            </span>
+                        </button>
+                        <div>
+                            <div className="name">{user?.display_name || user?.username}</div>
+                            <div className="username">@{user?.username}</div>
+                        </div>
+                    </div>
+
+                    <div className="field">
+                        <label>Ник</label>
+                        <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} />
+                    </div>
+                    <div className="field">
+                        <label>Отображаемое имя</label>
+                        <input className="input" value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+                    </div>
+                    <div className="field">
+                        <label>О себе</label>
+                        <textarea className="textarea" rows={2} value={bio} onChange={(e) => setBio(e.target.value)} />
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                        <button className="btn btn-primary" onClick={() => void saveProfile()}>
+                            Сохранить
+                        </button>
+                        <span className="form-hint" style={{ color: statusError ? "var(--red)" : "var(--green)" }}>
+                            {status}
+                        </span>
+                    </div>
+
+                    <hr className="divider" />
+                    {pushSupported() && (
+                        <label className="settings-row" style={{ cursor: "pointer" }}>
+                            <span>
+                                <span className="label">Push-уведомления</span>
+                                <span className="sub">
+                                    {pushPermission() === "denied"
+                                        ? "Запрещены в настройках браузера"
+                                        : "Уведомления о новых сообщениях"}
+                                </span>
+                            </span>
+                            <input
+                                type="checkbox"
+                                checked={pushOn}
+                                disabled={pushPermission() === "denied"}
+                                onChange={async (e) => {
+                                    const next = e.target.checked;
+                                    try {
+                                        if (next) {
+                                            const ok = await enablePush();
+                                            setPushOn(ok);
+                                            if (!ok) useStore.getState().toast("Браузер не разрешил уведомления", "error");
+                                        } else {
+                                            await disablePush();
+                                            setPushOn(false);
+                                        }
+                                    } catch (err) {
+                                        useStore.getState().toast(translateError((err as Error).message), "error");
+                                    }
+                                }}
+                                style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                            />
+                        </label>
+                    )}
+                    <button className="sheet-item" onClick={() => void logout().then(onClose)}>
+                        <span className="ico"><Icon name="logout" size={18} /></span>
+                        Выйти из аккаунта
+                    </button>
+                </>
+            )}
+
+            {tab === "appearance" && (
+                <>
+                    <div className="field">
+                        <label>Тема</label>
+                        <div className="theme-toggle">
+                            <button
+                                className={personalization.theme === "dark" ? "active" : ""}
+                                onClick={() => updatePersonalization({ theme: "dark" })}
+                            >
+                                Тёмная
+                            </button>
+                            <button
+                                className={personalization.theme === "light" ? "active" : ""}
+                                onClick={() => updatePersonalization({ theme: "light" })}
+                            >
+                                Светлая
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="field">
+                        <label>Акцент</label>
+                        <div className="swatches">
+                            {ACCENTS.map((accent) => (
+                                <button
+                                    key={accent.value}
+                                    className={`swatch${personalization.accent === accent.value ? " active" : ""}`}
+                                    style={{ background: accent.value }}
+                                    title={accent.name}
+                                    onClick={() => updatePersonalization({ accent: accent.value })}
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="field">
+                        <label>Обои чата</label>
+                        <div className="wallpapers">
+                            {WALLPAPERS.map((wallpaper) => (
+                                <button
+                                    key={wallpaper.id}
+                                    className={`wallpaper-item${
+                                        personalization.wallpaper === wallpaper.id ? " active" : ""
+                                    }`}
+                                    style={{
+                                        background:
+                                            wallpaper.id === "default"
+                                                ? "repeating-linear-gradient(45deg, #0a0a10 0, #0a0a10 4px, #151520 4px, #151520 8px)"
+                                                : wallpaper.value,
+                                    }}
+                                    onClick={() =>
+                                        updatePersonalization({ wallpaper: wallpaper.id, customWallpaper: "" })
+                                    }
+                                >
+                                    <span>{wallpaper.label}</span>
+                                </button>
+                            ))}
+                            {personalization.wallpaper === "custom" && personalization.customWallpaper && (
+                                <div className="wallpaper-item active" style={{ backgroundImage: `url(${personalization.customWallpaper})`, backgroundSize: "cover", backgroundPosition: "center" }}>
+                                    <span>Свои</span>
+                                </div>
+                            )}
+                        </div>
+                        <input
+                            ref={wallpaperInput}
+                            type="file"
+                            accept="image/*"
+                            hidden
+                            onChange={(e) => void onWallpaper(e.target.files?.[0])}
+                        />
+                        <button className="wallpaper-upload" onClick={() => wallpaperInput.current?.click()}>
+                            <Icon name="image" size={15} /> Загрузить свои обои
+                        </button>
+                    </div>
+
+                    <button
+                        className="btn btn-outline btn-sm"
+                        onClick={() =>
+                            updatePersonalization({
+                                accent: "#ff2d6f",
+                                wallpaper: "default",
+                                customWallpaper: "",
+                                theme: "dark",
+                            })
+                        }
+                    >
+                        Сбросить оформление
+                    </button>
+                </>
+            )}
+
+            {tab === "servers" && (
+                <>
+                    <div className="server-list">
+                        {servers.map((server) => (
+                            <div
+                                key={server.id}
+                                className={`server-item${server.id === activeServerId ? " active" : ""}`}
+                                onClick={() => void selectServer(server.id).then(onClose)}
+                                role="button"
+                                tabIndex={0}
+                            >
+                                <span className="ico" style={{ color: "var(--text-secondary)" }}>
+                                    <Icon name="server" size={18} />
+                                </span>
+                                <span className="info">
+                                    <span className="name">{server.address.replace(/^https?:\/\//, "")}</span>
+                                    <span className="addr">
+                                        {server.id === activeServerId ? "Активный" : "Переключиться"}
+                                        {server.account ? ` · @${server.account.user.username}` : ""}
+                                    </span>
+                                </span>
+                                {server.id !== activeServerId && (
+                                    <button
+                                        className="icon-btn sm danger"
+                                        onClick={async (e) => {
+                                            e.stopPropagation();
+                                            try {
+                                                await removeServer(server.id);
+                                            } catch {
+                                                useStore.getState().toast("Нельзя удалить последний сервер", "error");
+                                            }
+                                        }}
+                                        aria-label="Удалить сервер"
+                                    >
+                                        <Icon name="trash" size={15} />
+                                    </button>
+                                )}
+                            </div>
+                        ))}
+                    </div>
+                    <button className="btn btn-outline btn-sm" onClick={() => setAddServerOpen(true)}>
+                        <Icon name="plus" size={15} /> Добавить сервер
+                    </button>
+                    <p className="form-hint">
+                        Flash поддерживает несколько серверов. Аккаунты и чаты на каждом сервере независимы.
+                    </p>
+                </>
+            )}
+
+            {tab === "about" && (
+                <div className="about-box">
+                    <div className="brand" style={{ fontSize: 22 }}>
+                        <span className="brand-mark">
+                            <Icon name="send" size={20} />
+                        </span>
+                        Flash Messenger
+                    </div>
+                    <span>Веб-клиент 2.0 · React + Vite</span>
+                    <span>Сообщения шифруются AES-256-GCM на устройстве.</span>
+                    <span>Сделано с уважением к приватности. Без рекламы и трекеров.</span>
+                    <hr className="divider" />
+                    <div className="danger-zone">
+                        <h5>Опасная зона</h5>
+                        <p className="form-hint" style={{ margin: 0 }}>
+                            Удаление аккаунта необратимо: сообщения и участие в чатах будут удалены с сервера.
+                        </p>
+                        <button
+                            className="btn btn-danger btn-sm"
+                            onClick={async () => {
+                                if (!window.confirm("Удалить аккаунт навсегда? Это нельзя отменить.")) return;
+                                try {
+                                    await api("/api/account", { method: "DELETE" });
+                                    localStorage.clear();
+                                    window.location.reload();
+                                } catch (e) {
+                                    useStore.getState().toast(translateError((e as Error).message), "error");
+                                }
+                            }}
+                        >
+                            Удалить аккаунт
+                        </button>
+                        <button
+                            className="btn btn-outline btn-sm"
+                            onClick={() => {
+                                if (!window.confirm("Сбросить все серверы и настройки на этом устройстве?")) return;
+                                localStorage.clear();
+                                window.location.reload();
+                            }}
+                        >
+                            Сбросить локальные данные
+                        </button>
+                    </div>
+                </div>
+            )}
+
+            {addServerOpen && (
+                <AddServerModal
+                    onClose={() => setAddServerOpen(false)}
+                    onAdded={() => {
+                        setAddServerOpen(false);
+                        onClose();
+                    }}
+                />
+            )}
+        </Modal>
+    );
+}
+
+function AddServerModal({ onClose, onAdded }: { onClose: () => void; onAdded: () => void }) {
+    const [address, setAddress] = useState("");
+    const [password, setPassword] = useState("");
+    const [error, setError] = useState("");
+    const [busy, setBusy] = useState(false);
+
+    return (
+        <Modal
+            title="Новый сервер"
+            onClose={onClose}
+            footer={
+                <>
+                    <button className="btn btn-ghost" onClick={onClose}>
+                        Отмена
+                    </button>
+                    <button
+                        className="btn btn-primary"
+                        disabled={busy}
+                        onClick={async () => {
+                            setBusy(true);
+                            setError("");
+                            try {
+                                await addServer(address, password);
+                                onAdded();
+                            } catch (e) {
+                                setError(translateError((e as Error).message));
+                            } finally {
+                                setBusy(false);
+                            }
+                        }}
+                    >
+                        Подключиться
+                    </button>
+                </>
+            }
+        >
+            <div className="field">
+                <label>Адрес</label>
+                <input
+                    className="input"
+                    placeholder="https://flash.example.com"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    autoFocus
+                />
+            </div>
+            <div className="field">
+                <label>Пароль сервера</label>
+                <input
+                    className="input"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Если требуется"
+                />
+            </div>
+            <p className="form-error">{error}</p>
+        </Modal>
+    );
+}
