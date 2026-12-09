@@ -52,7 +52,7 @@
     gap: 12px;
   }
   .nav-logo { font-size: 18px; font-weight: 900; display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--white); flex-shrink: 0; }
-  .nav-logo-mark { width: 34px; height: 34px; background: var(--accent); border-radius: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 15px var(--accent-soft); }
+  .nav-logo-mark { width: 34px; height: 34px; background: var(--accent); border-radius: 12px; display: block; object-fit: cover; box-shadow: 0 4px 15px var(--accent-soft); }
   .nav-links { display: flex; gap: 30px; list-style: none; }
   .nav-links a { color: var(--gray); text-decoration: none; font-size: 14px; font-weight: 500; transition: color 0.2s; padding: 6px 0; }
   .nav-links a:hover { color: var(--white); }
@@ -154,6 +154,8 @@
   footer { position: relative; z-index: 1; border-top: 1px solid var(--border); padding: 60px 40px 40px; max-width: 1240px; margin: 0 auto; }
   .footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 40px; margin-bottom: 60px; }
   .footer-brand { font-size: 22px; font-weight: 900; display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .footer-brand-logo { border-radius: 8px; }
+  .phone-av-logo { width: 26px; height: 26px; border-radius: 8px; }
   .footer-desc { color: var(--gray); font-size: 14px; line-height: 1.6; max-width: 340px; }
   .footer-col h4 { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; color: var(--gray-dim); margin-bottom: 20px; }
   .footer-col ul { list-style: none; display: flex; flex-direction: column; gap: 12px; }
@@ -194,7 +196,7 @@
 <!-- ПЛАВАЮЩИЙ ТОПБАР -->
 <nav>
   <a href="/" class="nav-logo">
-    <div class="nav-logo-mark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white" stroke="white" stroke-width="1.5" stroke-linejoin="round"/></svg></div>
+    <img class="nav-logo-mark" src="/android-chrome-192x192.png" alt="" width="34" height="34">
     Flash
   </a>
   <ul class="nav-links">
@@ -223,7 +225,7 @@
         <div class="phone-notch"></div>
         <div class="phone-chat-head">
           <div class="phone-av">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white"/></svg>
+            <img class="phone-av-logo" src="/android-chrome-192x192.png" alt="" width="26" height="26">
           </div>
           <div>
             <div class="phone-chat-name">Flash</div>
@@ -314,7 +316,7 @@
 <footer>
   <div class="footer-grid">
     <div>
-      <div class="footer-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="#ff2d6f"/></svg>Flash</div>
+      <div class="footer-brand"><img class="footer-brand-logo" src="/android-chrome-192x192.png" alt="" width="26" height="26">Flash</div>
       <p class="footer-desc">Мессенджер нового поколения. Открытый код, AES-256-GCM, свои сервера.</p>
     </div>
     <div class="footer-col">

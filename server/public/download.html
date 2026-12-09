@@ -72,7 +72,7 @@
     width: 34px; height: 34px;
     background: var(--accent);
     border-radius: 12px;
-    display: flex; align-items: center; justify-content: center;
+    display: block; object-fit: cover;
     box-shadow: 0 4px 15px var(--accent-soft);
   }
   .nav-links {
@@ -363,7 +363,7 @@
     width: 30px; height: 30px;
     border-radius: 9px;
     background: var(--accent);
-    display: flex; align-items: center; justify-content: center;
+    display: block; object-fit: cover;
     box-shadow: 0 4px 12px var(--accent-soft);
     margin-bottom: 4px;
   }
@@ -453,9 +453,8 @@
     height: 18px;
     background: #ff2d6f;
     border-radius: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
+    object-fit: cover;
   }
   .tb-app-title {
     font-size: 12.5px;
@@ -657,6 +656,7 @@
     position: relative;
     box-shadow: 0 4px 12px var(--accent-soft);
   }
+  .phone-av-logo { width: 24px; height: 24px; border-radius: 7px; }
   .phone-av::after {
     content: '';
     position: absolute;
@@ -828,9 +828,7 @@
 
 <nav>
   <a href="/" class="nav-logo">
-    <div class="nav-logo-mark">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white"/></svg>
-    </div>
+    <img class="nav-logo-mark" src="/android-chrome-192x192.png" alt="" width="34" height="34">
     Flash
   </a>
   <ul class="nav-links">
@@ -878,9 +876,7 @@
           </div>
           <div class="browser-body">
             <div class="mini-sidebar">
-              <div class="mini-logo">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white"/></svg>
-              </div>
+              <img class="mini-logo" src="/android-chrome-192x192.png" alt="" width="30" height="30">
               <div class="mini-chat active"><div class="mini-avatar"></div><div class="mini-line"></div></div>
               <div class="mini-chat"><div class="mini-avatar alt"></div><div class="mini-line"></div></div>
               <div class="mini-chat"><div class="mini-avatar alt2"></div><div class="mini-line"></div></div>
@@ -940,11 +936,7 @@
             </div>
 
             <div class="titlebar-center">
-              <div class="tb-logo-mark">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-                  <path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white" stroke="white" stroke-width="1.5" stroke-linejoin="round"/>
-                </svg>
-              </div>
+              <img class="tb-logo-mark" src="/android-chrome-192x192.png" alt="" width="18" height="18">
               <span class="tb-app-title">Flash</span>
             </div>
 
@@ -1013,7 +1005,7 @@
             <div class="phone-notch"></div>
             <div class="phone-chat-head">
               <div class="phone-av">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z" fill="white"/></svg>
+                <img class="phone-av-logo" src="/android-chrome-192x192.png" alt="" width="24" height="24">
               </div>
               <div>
                 <div class="phone-chat-name">Flash</div>
