@@ -178,9 +178,7 @@ export function Sidebar() {
         <aside className="sidebar">
             <div className="sidebar-header">
                 <div className="brand">
-                    <span className="brand-mark">
-                        <BrandLogo size={18} />
-                    </span>
+                    <BrandLogo size={36} />
                     Flash
                 </div>
                 <span className="spacer" />

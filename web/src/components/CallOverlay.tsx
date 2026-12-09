@@ -77,7 +77,7 @@ export function CallOverlay() {
     const label = call.phase === "active" ? timer : callLabel(call);
 
     return (
-        <div className="call-overlay">
+        <div className={`call-overlay${call.isVideo ? " video" : ""}`}>
             <div className="call-top">
                 <div className="call-peer">
                     <Avatar user={call.peer} size="sm" />

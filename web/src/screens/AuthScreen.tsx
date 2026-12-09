@@ -55,6 +55,7 @@ export function AuthScreen() {
     const servers = useStore((s) => s.servers);
     const activeServerId = useStore((s) => s.activeServerId);
     const invite = useStore((s) => s.invite);
+    const sessionNotice = useStore((s) => s.sessionNotice);
     const activeServer = servers.find((s) => s.id === activeServerId) || null;
 
     const [mode, setMode] = useState<"login" | "register">("login");
@@ -155,9 +156,7 @@ export function AuthScreen() {
         <div className="auth-screen">
             <aside className="auth-hero">
                 <div className="brand">
-                    <span className="brand-mark">
-                        <BrandLogo size={21} />
-                    </span>
+                    <BrandLogo size={42} />
                     Flash
                 </div>
                 <div className="auth-hero-copy">
@@ -197,6 +196,13 @@ export function AuthScreen() {
                                   : "Расскажи немного о себе"}
                         </p>
                     </div>
+
+                    {sessionNotice && (
+                        <div className="auth-notice">
+                            <Icon name="lock" size={15} />
+                            <span>{sessionNotice}</span>
+                        </div>
+                    )}
 
                     {step === 1 && (
                         <>

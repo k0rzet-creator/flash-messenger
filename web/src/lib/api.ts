@@ -28,6 +28,26 @@ export class ApiError extends Error {
     }
 }
 
+const AUTH_FAILURE_CODES = new Set([
+    "no_token",
+    "invalid_token",
+    "token_revoked",
+    "user_deleted",
+    "user_banned",
+    "http_401",
+]);
+
+let lastAuthSignal = 0;
+
+/** Tell the app once that the saved session is no longer usable. */
+function signalAuthFailure(code: string) {
+    if (!AUTH_FAILURE_CODES.has(code)) return;
+    const now = Date.now();
+    if (now - lastAuthSignal < 2000) return;
+    lastAuthSignal = now;
+    window.dispatchEvent(new CustomEvent("flash:session-expired", { detail: code }));
+}
+
 function buildUrl(path: string) {
     if (!serverUrl) throw new ApiError("no_server");
     const sep = path.includes("?") ? "&" : "?";
@@ -53,12 +73,19 @@ export async function api<T = unknown>(
     });
 
     if (raw) {
-        if (!res.ok) throw new ApiError(`http_${res.status}`, res.status);
+        if (!res.ok) {
+            signalAuthFailure(`http_${res.status}`);
+            throw new ApiError(`http_${res.status}`, res.status);
+        }
         return res as unknown as T;
     }
 
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError((data as { error?: string }).error || `http_${res.status}`, res.status);
+    if (!res.ok) {
+        const code = (data as { error?: string }).error || `http_${res.status}`;
+        signalAuthFailure(code);
+        throw new ApiError(code, res.status);
+    }
     return data as T;
 }
 
@@ -69,7 +96,11 @@ export async function upload<T = unknown>(path: string, form: FormData): Promise
     if (connectToken) headers["X-Connect-Token"] = connectToken;
     const res = await fetch(serverUrl + path, { method: "POST", headers, body: form });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError((data as { error?: string }).error || `http_${res.status}`, res.status);
+    if (!res.ok) {
+        const code = (data as { error?: string }).error || `http_${res.status}`;
+        signalAuthFailure(code);
+        throw new ApiError(code, res.status);
+    }
     return data as T;
 }
 

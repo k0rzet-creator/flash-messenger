@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import { BrandLogo, Icon } from "../components/Icons";
@@ -38,6 +38,15 @@ const WALLPAPERS = [
     { id: "graphite", label: "Графит", value: "#151515" },
 ];
 
+const TABS = [
+    { id: "profile", label: "Профиль", icon: "user" },
+    { id: "appearance", label: "Оформление", icon: "palette" },
+    { id: "servers", label: "Серверы", icon: "server" },
+    { id: "about", label: "О приложении", icon: "info" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
 async function downscaleImage(file: File, max = 1600): Promise<string> {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
@@ -64,7 +73,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const personalization = useStore((s) => s.personalization);
     const updatePersonalization = useStore((s) => s.updatePersonalization);
 
-    const [tab, setTab] = useState<"profile" | "appearance" | "servers" | "about">("profile");
+    const [tab, setTab] = useState<TabId>("profile");
     const [username, setUsername] = useState(user?.username || "");
     const [displayName, setDisplayName] = useState(user?.display_name || "");
     const [bio, setBio] = useState(user?.bio || "");
@@ -74,6 +83,14 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const [addServerOpen, setAddServerOpen] = useState(false);
     const avatarInput = useRef<HTMLInputElement>(null);
     const wallpaperInput = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [onClose]);
 
     async function saveProfile() {
         setStatus("Сохранение…");
@@ -114,23 +131,32 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     }
 
     return (
-        <Modal title="Настройки" onClose={onClose} wide>
-            <div style={{ display: "flex", gap: 6, overflowX: "auto", paddingBottom: 2 }}>
-                {[
-                    { id: "profile", label: "Профиль" },
-                    { id: "appearance", label: "Оформление" },
-                    { id: "servers", label: "Серверы" },
-                    { id: "about", label: "О приложении" },
-                ].map((item) => (
-                    <button
-                        key={item.id}
-                        className={`chip${tab === item.id ? " active" : ""}`}
-                        onClick={() => setTab(item.id as typeof tab)}
-                    >
-                        {item.label}
-                    </button>
-                ))}
-            </div>
+        <>
+            <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+                <div className="modal settings-modal" role="dialog" aria-modal="true">
+                    <div className="modal-head">
+                        <h3>Настройки</h3>
+                        <button className="icon-btn sm" onClick={onClose} aria-label="Закрыть">
+                            <Icon name="x" size={18} />
+                        </button>
+                    </div>
+                    <div className="settings-body">
+                        <nav className="settings-nav" aria-label="Разделы настроек">
+                            {TABS.map((item) => (
+                                <button
+                                    key={item.id}
+                                    className={tab === item.id ? "active" : ""}
+                                    onClick={() => setTab(item.id)}
+                                >
+                                    <Icon name={item.icon} size={18} />
+                                    <span>{item.label}</span>
+                                </button>
+                            ))}
+                        </nav>
+                        <div className="settings-content">
+                            <h4 className="settings-heading">
+                                {TABS.find((item) => item.id === tab)?.label}
+                            </h4>
 
             {tab === "profile" && (
                 <>
@@ -359,9 +385,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
             {tab === "about" && (
                 <div className="about-box">
                     <div className="brand" style={{ fontSize: 22 }}>
-                        <span className="brand-mark">
-                            <BrandLogo size={20} />
-                        </span>
+                        <BrandLogo size={42} />
                         Flash Messenger
                     </div>
                     <span>Веб-клиент 2.0 · React + Vite</span>
@@ -401,6 +425,10 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     </div>
                 </div>
             )}
+                        </div>
+                    </div>
+                </div>
+            </div>
 
             {addServerOpen && (
                 <AddServerModal
@@ -411,7 +439,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     }}
                 />
             )}
-        </Modal>
+        </>
     );
 }
 

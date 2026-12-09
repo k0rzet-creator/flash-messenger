@@ -30,6 +30,7 @@ interface PersistedState {
 interface Store {
     ready: boolean;
     authorized: boolean;
+    sessionNotice: string | null;
 
     servers: ServerConfig[];
     activeServerId: string | null;
@@ -58,6 +59,7 @@ interface Store {
 
     setReady: (v: boolean) => void;
     setAuthorized: (v: boolean) => void;
+    setSessionNotice: (text: string | null) => void;
     setServers: (servers: ServerConfig[]) => void;
     setActiveServer: (id: string) => void;
     setSession: (account: Account | null, user: User | null) => void;
@@ -291,10 +293,12 @@ const initialState = initialServers();
 const personalization = loadPersonalization();
 
 let toastId = 0;
+let lastToast = { text: "", at: 0 };
 
 export const useStore = create<Store>()((set, get) => ({
     ready: false,
     authorized: false,
+    sessionNotice: null,
 
     servers: initialState.servers,
     activeServerId: initialState.activeServerId,
@@ -323,6 +327,7 @@ export const useStore = create<Store>()((set, get) => ({
 
     setReady: (v) => set({ ready: v }),
     setAuthorized: (v) => set({ authorized: v }),
+    setSessionNotice: (sessionNotice) => set({ sessionNotice }),
 
     setServers: (servers) => {
         set({ servers });
@@ -400,6 +405,11 @@ export const useStore = create<Store>()((set, get) => ({
     resetCall: () => set({ call: { ...EMPTY_CALL } }),
 
     toast: (text, kind = "info") => {
+        const now = Date.now();
+        // A burst of failed requests used to stack identical toasts (e.g. an expired
+        // session). Collapse repeats that arrive within a few seconds.
+        if (lastToast.text === text && now - lastToast.at < 3500) return;
+        lastToast = { text, at: now };
         const id = ++toastId;
         set((s) => ({ toasts: [...s.toasts, { id, text, kind }] }));
         window.setTimeout(() => {

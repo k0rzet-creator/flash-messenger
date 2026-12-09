@@ -41,9 +41,11 @@ export async function bootstrap() {
             store.setSession(server.account, me);
             store.setAuthorized(true);
             live.connect();
-        } catch {
+        } catch (e) {
+            const authFailure = e instanceof ApiError && (e.status === 401 || e.status === 403);
             store.setSession(null, null);
             store.setAuthorized(false);
+            if (authFailure) store.setSessionNotice("Сессия истекла — войди заново");
         }
     }
 
@@ -109,6 +111,7 @@ export async function login(
     store.setServers(servers);
     store.setSession(account, data.user);
     store.setAuthorized(true);
+    store.setSessionNotice(null);
     live.connect();
     await maybeJoinPendingInvite();
 }
@@ -149,6 +152,7 @@ export async function register(
     store.setServers(servers);
     store.setSession(account, data.user);
     store.setAuthorized(true);
+    store.setSessionNotice(null);
     live.connect();
     await maybeJoinPendingInvite();
     return data.user;
@@ -176,12 +180,52 @@ export async function logout() {
     store.setServers(updated);
     store.setSession(null, null);
     store.setAuthorized(false);
+    store.setSessionNotice(null);
     store.setChats([]);
     store.setActiveChatId(null);
     store.setChatInfo(null);
     store.setMessages([]);
     store.setOnlineSnapshot([]);
     setApiContext({ token: null, connectToken: null });
+}
+
+let lastExpiry = 0;
+
+/**
+ * The saved token stopped working (revoked, expired or the account was deleted).
+ * Drop the session once and show the login screen with a clear explanation instead
+ * of letting every background request spam toasts.
+ */
+export function expireSession() {
+    const now = Date.now();
+    if (now - lastExpiry < 3000) return;
+    lastExpiry = now;
+
+    const store = useStore.getState();
+    const active = getActiveServer();
+    const hadAccount = !!active?.account || store.authorized;
+
+    live.disconnect();
+    clearKeyCache();
+    releaseFileUrls();
+
+    const servers = store.servers.map((s) =>
+        s.id === store.activeServerId ? { ...s, account: null } : s
+    );
+    store.setServers(servers);
+    store.setSession(null, null);
+    store.setAuthorized(false);
+    store.setChats([]);
+    store.setActiveChatId(null);
+    store.setChatInfo(null);
+    store.setMessages([]);
+    store.setReaders([]);
+    store.setOnlineSnapshot([]);
+    setApiContext({ token: null, connectToken: null });
+
+    if (hadAccount) {
+        store.setSessionNotice("Сессия истекла — войди заново");
+    }
 }
 
 export async function selectServer(id: string) {
@@ -192,6 +236,7 @@ export async function selectServer(id: string) {
     live.disconnect();
     clearKeyCache();
     releaseFileUrls();
+    store.setSessionNotice(null);
     store.setActiveServer(id);
     store.setSession(server.account || null, server.account?.user || null);
     store.setChats([]);
@@ -207,10 +252,13 @@ export async function selectServer(id: string) {
             const me = await api<User>("/api/me");
             store.setSession(server.account, me);
             store.setAuthorized(true);
+            store.setSessionNotice(null);
             live.connect();
             return;
-        } catch {
+        } catch (e) {
+            const authFailure = e instanceof ApiError && (e.status === 401 || e.status === 403);
             store.setSession(null, null);
+            if (authFailure) store.setSessionNotice("Сессия истекла — войди заново");
         }
     }
     store.setAuthorized(false);

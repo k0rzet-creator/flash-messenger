@@ -517,10 +517,10 @@ p {
     width: 42px;
     height: 42px;
     border-radius: 13px;
-    display: grid;
-    place-items: center;
+    display: block;
+    flex: none;
+    object-fit: cover;
     background: linear-gradient(145deg, var(--accent), #a3124a);
-    color: #fff;
     box-shadow: 0 10px 30px -12px var(--accent);
 }
 
@@ -596,6 +596,23 @@ p {
     color: var(--text-secondary);
     font-size: 13.5px;
     margin-top: -10px;
+}
+
+.auth-notice {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 11px 13px;
+    border-radius: 12px;
+    background: rgba(255, 45, 111, 0.12);
+    border: 1px solid rgba(255, 45, 111, 0.28);
+    color: #ff8fb4;
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.auth-notice svg {
+    flex: none;
 }
 
 .segmented {
@@ -2066,17 +2083,73 @@ audio.file-audio {
 
 /* ============================ settings ============================ */
 
-.settings-layout {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    min-height: 0;
+.settings-modal {
+    max-width: 860px;
+    height: min(720px, 88vh);
 }
 
-.settings-scroll {
+.settings-body {
     flex: 1;
+    min-height: 0;
+    display: flex;
+}
+
+.settings-nav {
+    width: 216px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 12px 18px;
+    border-right: 1px solid var(--border);
     overflow-y: auto;
-    padding: 4px 0 30px;
+}
+
+.settings-nav button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    padding: 11px 12px;
+    border-radius: 12px;
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: left;
+    transition: background 0.14s ease, color 0.14s ease;
+}
+
+.settings-nav button:hover {
+    background: var(--surface-high);
+    color: var(--text);
+}
+
+.settings-nav button.active {
+    background: var(--accent-soft);
+    color: var(--accent-hover);
+}
+
+.settings-nav button svg {
+    flex: none;
+    opacity: 0.9;
+}
+
+.settings-content {
+    flex: 1;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 4px 24px calc(24px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.settings-heading {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    font-weight: 700;
+    padding-top: 2px;
 }
 
 .settings-section {
@@ -2466,6 +2539,10 @@ audio.file-audio {
     animation: fade 0.2s ease;
 }
 
+.call-overlay.video {
+    background: #000;
+}
+
 .call-top {
     display: flex;
     align-items: center;
@@ -2510,8 +2587,8 @@ audio.file-audio {
 .call-remote {
     width: 100%;
     height: 100%;
-    object-fit: cover;
-    background: #0c0c12;
+    object-fit: contain;
+    background: #000;
 }
 
 .call-remote.audio {
@@ -2549,11 +2626,12 @@ audio.file-audio {
     bottom: 18px;
     width: clamp(100px, 18vw, 170px);
     aspect-ratio: 3 / 4;
-    object-fit: cover;
+    object-fit: contain;
+    transform: scaleX(-1);
     border-radius: 16px;
     border: 1px solid rgba(255, 255, 255, 0.18);
     box-shadow: 0 12px 34px rgba(0, 0, 0, 0.5);
-    background: #0c0c12;
+    background: #000;
     z-index: 3;
     transition: opacity 0.2s ease;
 }
@@ -2724,6 +2802,63 @@ audio.file-audio {
 
     .sheet-backdrop {
         align-items: flex-end;
+    }
+}
+
+@media (max-width: 720px) {
+    .overlay:has(.settings-modal) {
+        padding: 0;
+        align-items: stretch;
+    }
+
+    .settings-modal {
+        width: 100%;
+        max-width: none;
+        height: 100dvh;
+        max-height: 100dvh;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .settings-body {
+        flex-direction: column;
+    }
+
+    .settings-nav {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+        padding: 4px 12px 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+        overflow: visible;
+    }
+
+    .settings-nav button {
+        gap: 8px;
+        padding: 10px 13px;
+        border-radius: 12px;
+        font-size: 13px;
+        background: var(--surface-high);
+        justify-content: flex-start;
+    }
+
+    .settings-nav button.active {
+        background: var(--accent-soft);
+    }
+
+    .settings-content {
+        padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+    }
+
+    .settings-content .input,
+    .settings-content .textarea {
+        font-size: 16px;
+    }
+
+    .settings-heading {
+        padding-top: 0;
     }
 }
 

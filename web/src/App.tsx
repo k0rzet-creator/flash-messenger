@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useStore, applyPersonalization } from "./store";
-import { bootstrap, refreshMe } from "./lib/session";
+import { bootstrap, expireSession, refreshMe } from "./lib/session";
 import { openChat, loadChats } from "./lib/chats";
 import { live } from "./lib/live";
 import { syncPush } from "./lib/push";
@@ -34,6 +34,13 @@ export function App() {
 
     useEffect(() => {
         void bootstrap();
+    }, []);
+
+    // Any request or socket can discover that the saved token is dead.
+    useEffect(() => {
+        const onExpired = () => expireSession();
+        window.addEventListener("flash:session-expired", onExpired);
+        return () => window.removeEventListener("flash:session-expired", onExpired);
     }, []);
 
     // Reconnect the socket whenever the session becomes authorized.
@@ -117,9 +124,7 @@ export function App() {
         return (
             <div className="splash">
                 <div className="brand">
-                    <span className="brand-mark">
-                        <BrandLogo size={22} />
-                    </span>
+                    <BrandLogo size={42} />
                     Flash
                 </div>
                 <div className="spinner-ring" />

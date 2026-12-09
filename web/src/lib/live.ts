@@ -52,7 +52,7 @@ class LiveConnection {
             void this.handle(data);
         };
 
-        ws.onclose = () => {
+        ws.onclose = (event) => {
             if (this.pingTimer) {
                 clearInterval(this.pingTimer);
                 this.pingTimer = null;
@@ -60,6 +60,10 @@ class LiveConnection {
             this.ws = null;
             useStore.getState().setWsStatus("offline");
             onSocketClosed();
+            // 1008 = policy violation: the server rejected our token.
+            if (event.code === 1008 && ["token_revoked", "invalid_token", "no_token", "banned", "user_deleted"].includes(event.reason)) {
+                window.dispatchEvent(new CustomEvent("flash:session-expired", { detail: event.reason }));
+            }
             if (!this.intentional) this.scheduleReconnect();
         };
 
