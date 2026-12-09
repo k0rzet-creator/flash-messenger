@@ -796,7 +796,7 @@
 
   @media (max-width: 1024px) {
     .dl-platform { grid-template-columns: 1fr; gap: 40px; min-height: auto; }
-    .dl-visual { min-height: 380px; order: -1; }
+    .dl-visual { min-height: 380px; }
     .browser-3d, .window-3d, .terminal-3d { width: 100%; max-width: 440px; }
     .phone-3d { width: 220px; height: 440px; }
   }
@@ -806,19 +806,37 @@
     .nav-logo { font-size: 16px; }
     .nav-logo-mark { width: 30px; height: 30px; border-radius: 10px; }
     .nav-cta { padding: 8px 16px; font-size: 13px; }
-    .dl-hero { padding: 110px 20px 30px; }
-    .dl-tabs-wrap { padding: 0 20px 60px; }
-    .dl-tab { padding: 12px 18px; font-size: 13px; }
-    .dl-visual { min-height: 340px; }
+    .dl-hero { padding: 104px 20px 24px; }
+    .dl-hero h1 { font-size: clamp(38px, 12vw, 56px); }
+    .dl-hero p { font-size: 15.5px; }
+    .dl-tabs-wrap { padding: 0 20px 44px; }
+    .dl-platform { gap: 28px; }
+    .dl-visual { min-height: 300px; }
+    .dl-content-text h2 { font-size: clamp(28px, 8.5vw, 40px); }
+    .dl-content-text p { font-size: 15px; }
+    .dl-back { padding: 8px 20px 64px; }
+    footer { padding: 32px 20px; }
     .browser-3d, .window-3d, .terminal-3d { transform: none !important; }
     .phone-3d { transform: none !important; width: 200px; height: 400px; }
     .browser-body, .win-body { height: 260px; }
     .term-body { height: 260px; font-size: 11px; padding: 14px; }
     .footer-bottom { flex-direction: column; gap: 10px; text-align: center; }
   }
+  @media (max-width: 560px) {
+    .dl-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; border-radius: 22px; overflow: visible; }
+    .dl-tab { flex: none; border-radius: 16px; padding: 12px 10px; font-size: 12.5px; }
+    .dl-visual { min-height: 300px; }
+  }
   @media (max-width: 480px) {
     .dl-actions { flex-direction: column; }
-    .dl-action { justify-content: center; width: 100%; }
+    .dl-action { justify-content: center; width: 100%; padding: 15px 20px; font-size: 15px; }
+    .dl-content-text h2 { font-size: clamp(26px, 8.6vw, 34px); }
+    .browser-body, .win-body { height: 220px; }
+    .term-body { height: 220px; }
+    .phone-3d { width: 180px; height: 360px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .visual-glow, .screen-3d, .dl-content-wrap { animation: none !important; transition: none !important; }
   }
 </style>
 </head>
