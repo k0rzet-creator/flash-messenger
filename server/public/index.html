@@ -113,6 +113,7 @@
   .stat-label { font-size: 13px; color: var(--gray); text-transform: uppercase; letter-spacing: 2px; font-weight: 600; margin-top: 12px; }
 
   section { position: relative; z-index: 1; padding: 120px 40px; max-width: 1240px; margin: 0 auto; }
+  section[id] { scroll-margin-top: 88px; }
   .section-header { margin-bottom: 80px; max-width: 820px; }
   .section-tag { display: inline-block; font-size: 12px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: 3px; margin-bottom: 20px; }
   .section-title { font-size: clamp(38px, 5.5vw, 76px); font-weight: 900; line-height: 1.02; letter-spacing: -0.04em; }
@@ -194,10 +195,8 @@
     .features { grid-template-columns: 1fr; gap: 16px; }
     .feature { padding: 32px 26px; }
     .feature-num { top: 28px; right: 28px; }
-    .security-visual { height: 320px; }
-    .lock-circle { width: 190px; height: 190px; }
-    .lock-circle::before { inset: -20px; }
-    .lock-icon svg { width: 60px; height: 60px; }
+    .security-visual { display: none; }
+    .security { gap: 0; }
     .download-section { padding: 72px 20px 64px; }
     .download-inner { padding: 44px 22px; border-radius: 24px; }
     .download-header h2 { font-size: clamp(30px, 9vw, 42px); }
@@ -377,5 +376,14 @@
     <div>BY <span class="by">K0RZET</span></div>
   </div>
 </footer>
+
+<script>
+  // На телефоне браузер восстанавливает прошлую позицию скролла при
+  // возврате на страницу. Открываем её с начала, если нет явного якоря.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+  window.addEventListener("pageshow", () => {
+    if (!location.hash) window.scrollTo(0, 0);
+  });
+</script>
 </body>
 </html>
