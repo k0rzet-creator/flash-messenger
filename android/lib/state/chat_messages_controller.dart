@@ -159,8 +159,38 @@ class ChatMessagesController extends AsyncNotifier<ChatMessagesState> {
     }
   }
 
-  Future<void> react(String msgId, String emoji) async {
+  Future<void> edit(String msgId, String text) async {
     final api = ref.read(apiClientProvider);
+    final key = _key;
+    final body = text.trim();
+    if (api == null || key == null || body.isEmpty) return;
+    final encrypted = await MessageCrypto.encrypt(key, body);
+    await api.editMessage(
+      msgId: msgId,
+      contentEncrypted: encrypted.ciphertext,
+      iv: encrypted.iv,
+    );
+    _replaceText(msgId, body);
+  }
+
+  Future<void> delete(String msgId) async {
+    final api = ref.read(apiClientProvider);
+    if (api == null) return;
+    await api.deleteMessage(msgId);
+    _removeMessage(msgId);
+  }
+
+  void _replaceText(String msgId, String text) {
+    final current = state.value;
+    if (current == null) return;
+    final index = current.messages.indexWhere((message) => message.id == msgId);
+    if (index < 0) return;
+    final list = [...current.messages];
+    list[index] = list[index].copyWith(text: text);
+    state = AsyncData(current.copyWith(messages: list));
+  }
+
+  Future<void> react(String msgId, String emoji) async {    final api = ref.read(apiClientProvider);
     final value = state.value;
     if (api == null || value == null) return;
     final current = value.messages.firstWhereOrNull(
@@ -276,7 +306,12 @@ class ChatMessagesController extends AsyncNotifier<ChatMessagesState> {
     if (current == null) return;
     final list = [...current.messages];
     final currentIndex = list.indexWhere((message) => message.id == msgId);
-    if (currentIndex >= 0) list[currentIndex] = decrypted;
+    if (currentIndex >= 0) {
+      list[currentIndex] = list[currentIndex].copyWith(
+        text: decrypted.text,
+        decryptionFailed: decrypted.decryptionFailed,
+      );
+    }
     state = AsyncData(current.copyWith(messages: list));
   }
 

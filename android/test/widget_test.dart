@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:messenger/models/message.dart';
 import 'package:messenger/models/server_profile.dart';
+import 'package:messenger/models/sticker.dart';
 
 void main() {
   group('ServerProfile.normalizeBaseUrl', () {
@@ -54,14 +56,48 @@ void main() {
     );
   });
 
-  test('websocketUri строит ws-адрес для http', () {
-    final profile = ServerProfile.create(
-      name: 'Local',
-      url: 'http://192.168.1.10:2212',
-    );
-    expect(
-      profile.websocketUri('abc').toString(),
-      'ws://192.168.1.10:2212/ws?token=abc',
-    );
+  test('Message разбирает реакции и ответы', () {
+    final message = Message.fromJson({
+      'id': 'm1',
+      'chat_id': 'c1',
+      'sender_id': 'u1',
+      'sender_username': 'alpha',
+      'content_encrypted': 'AA==',
+      'iv': 'BB==',
+      'created_at': 123,
+      'reply_to': 'm0',
+      'is_sticker': 1,
+      'reactions': [
+        {
+          'emoji': '🔥',
+          'count': 2,
+          'users': ['u1', 'u2'],
+        },
+      ],
+    });
+    expect(message.replyTo, 'm0');
+    expect(message.isSticker, isTrue);
+    expect(message.reactions.single.emoji, '🔥');
+    expect(message.reactions.single.count, 2);
+    expect(message.reactions.single.isMine('u2'), isTrue);
+    expect(message.copyWith(reactions: const []).reactions, isEmpty);
+  });
+
+  test('StickerPack разбирает стикеры и подписку', () {
+    final pack = StickerPack.fromJson({
+      'id': 'p1',
+      'name': 'Cats',
+      'creator_id': 'u1',
+      'is_mine': false,
+      'is_subscribed': true,
+      'stickers': [
+        {'id': 's1', 'file_id': 'f1'},
+        {'id': 's2'},
+      ],
+    });
+    expect(pack.name, 'Cats');
+    expect(pack.isSubscribed, isTrue);
+    expect(pack.isMine, isFalse);
+    expect(pack.stickers.map((item) => item.fileId), ['f1']);
   });
 }

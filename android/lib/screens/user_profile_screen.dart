@@ -3,9 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../models/chat.dart';
 import '../models/user.dart';
 import '../state/app_controller.dart';
+import '../state/call_controller.dart';
 import '../state/presence.dart';
+import '../state/chats_controller.dart';
 import '../widgets/user_avatar.dart';
 
 class UserProfileScreen extends ConsumerStatefulWidget {
@@ -64,6 +67,43 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
           .showSnackBar(SnackBar(content: Text(error.toString())));
     } finally {
       if (mounted) setState(() => _startingChat = false);
+    }
+  }
+
+  Future<void> _startCall(bool video) async {
+    final user = _user;
+    final api = ref.read(apiClientProvider);
+    if (user == null || api == null) return;
+    try {
+      final chatId = await api.createDirectChat(user.id);
+      if (!mounted) return;
+      ref
+          .read(callControllerProvider.notifier)
+          .startCall(
+            Chat(
+              id: chatId,
+              type: 'direct',
+              createdAt: 0,
+              lastReadAt: 0,
+              isPinned: false,
+              isBlocked: false,
+              role: 'member',
+              isMuted: false,
+              unread: 0,
+              otherUser: ChatUser(
+                id: user.id,
+                username: user.username,
+                displayName: user.label,
+                lastSeen: user.lastSeen,
+                avatarUrl: user.avatarUrl,
+              ),
+            ),
+            video: video,
+          );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -210,19 +250,37 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     label: const Text('Редактировать профиль'),
                   )
                 else
-                  FilledButton.icon(
-                    onPressed: _startingChat ? null : _openChat,
-                    icon: _startingChat
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.chat_bubble_rounded),
-                    label: const Text('Написать'),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _startingChat ? null : _openChat,
+                          icon: _startingChat
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.chat_bubble_rounded),
+                          label: const Text('Написать'),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      _ProfileCallButton(
+                        icon: Icons.call_rounded,
+                        tooltip: 'Аудиозвонок',
+                        onPressed: () => _startCall(false),
+                      ),
+                      const SizedBox(width: 10),
+                      _ProfileCallButton(
+                        icon: Icons.videocam_rounded,
+                        tooltip: 'Видеозвонок',
+                        onPressed: () => _startCall(true),
+                      ),
+                    ],
                   ),
                 const SizedBox(height: 22),
                 _InfoCard(
@@ -238,6 +296,40 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                 ),
               ],
             ),
+    );
+  }
+}
+
+class _ProfileCallButton extends StatelessWidget {
+  const _ProfileCallButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: FlashColors.surfaceHigh,
+        shape: const CircleBorder(
+          side: BorderSide(color: FlashColors.borderStrong),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onPressed,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(icon, size: 21),
+          ),
+        ),
+      ),
     );
   }
 }

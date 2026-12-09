@@ -36,6 +36,9 @@ class Message {
     required this.createdAt,
     this.text = '',
     this.fileId,
+    this.fileName,
+    this.fileMime,
+    this.fileSize,
     this.replyTo,
     this.isSticker = false,
     this.isPinned = false,
@@ -52,7 +55,17 @@ class Message {
   final int createdAt;
   final String text;
   final String? fileId;
+  final String? fileName;
+  final String? fileMime;
+  final int? fileSize;
   final String? replyTo;
+
+  bool get hasFile => fileId != null;
+  bool get isImageAttachment => fileMime?.startsWith('image/') == true;
+  bool get isVideoAttachment => fileMime?.startsWith('video/') == true;
+  bool get isMediaAttachment =>
+      !isSticker && (isImageAttachment || isVideoAttachment);
+  bool get canEdit => !isSticker && fileId == null;
   final bool isSticker;
   final bool isPinned;
   final bool decryptionFailed;
@@ -73,6 +86,9 @@ class Message {
       createdAt: createdAt,
       text: text ?? this.text,
       fileId: fileId,
+      fileName: fileName,
+      fileMime: fileMime,
+      fileSize: fileSize,
       replyTo: replyTo,
       isSticker: isSticker,
       isPinned: isPinned,
@@ -92,6 +108,9 @@ class Message {
       iv: asString(json['iv']),
       createdAt: asInt(json['created_at']),
       fileId: asStringOrNull(json['file_id']),
+      fileName: asStringOrNull(json['file_name']),
+      fileMime: asStringOrNull(json['file_mime']),
+      fileSize: json['file_size'] == null ? null : asInt(json['file_size']),
       replyTo: asStringOrNull(json['reply_to']),
       isSticker: json['is_sticker'] == true || asInt(json['is_sticker']) == 1,
       isPinned: json['is_pinned'] == true || asInt(json['is_pinned']) == 1,

@@ -113,6 +113,18 @@ class SocketService {
     );
   }
 
+  /// Отправляет JSON-событие, если соединение открыто.
+  bool send(Map<String, dynamic> payload) {
+    final channel = _channel;
+    if (_status != SocketStatus.connected || channel == null) return false;
+    try {
+      channel.sink.add(jsonEncode(payload));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   void _setStatus(SocketStatus status) {
     if (_status == status) return;
     _status = status;

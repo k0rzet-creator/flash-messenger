@@ -10,6 +10,7 @@ import '../services/socket_service.dart';
 import 'app_controller.dart';
 import 'presence.dart';
 import 'realtime_events.dart';
+import 'realtime_sender.dart';
 
 final chatsControllerProvider =
     AsyncNotifierProvider<ChatsController, List<Chat>>(ChatsController.new);
@@ -53,6 +54,7 @@ class ChatsController extends AsyncNotifier<List<Chat>> {
       socket.dispose();
       _refreshTimer?.cancel();
       _refreshTimer = null;
+      ref.read(realtimeSenderProvider.notifier).detach(socket);
       if (identical(_socket, socket)) _socket = null;
       ref.read(presenceProvider.notifier).reset();
       ref.read(realtimeStatusProvider.notifier).set(RealtimeStatus.offline);
@@ -61,6 +63,7 @@ class ChatsController extends AsyncNotifier<List<Chat>> {
     // Подключаемся после завершения текущего цикла построения провайдера.
     Future.microtask(() {
       if (!ref.mounted || !identical(_socket, socket)) return;
+      ref.read(realtimeSenderProvider.notifier).attach(socket);
       socket.connect();
     });
 

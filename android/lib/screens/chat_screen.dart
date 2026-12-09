@@ -1,8 +1,8 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gal/gal.dart';
 import 'package:go_router/go_router.dart';
@@ -18,10 +18,12 @@ import '../models/message.dart';
 import '../models/sticker.dart';
 import '../state/app_controller.dart';
 import '../state/appearance_controller.dart';
+import '../state/call_controller.dart';
 import '../state/chat_messages_controller.dart';
 import '../state/chats_controller.dart';
 import '../state/presence.dart';
 import '../widgets/user_avatar.dart';
+import 'media_viewer_screen.dart';
 
 final _fileBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
   (ref, fileId) async {
@@ -156,6 +158,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 color: const Color(0xFFEF476F),
                 onTap: () => Navigator.of(sheetContext).pop('camera'),
               ),
+              _AttachAction(
+                icon: Icons.videocam_rounded,
+                label: 'Видео',
+                color: const Color(0xFF22C55E),
+                onTap: () => Navigator.of(sheetContext).pop('video'),
+              ),
             ],
           ),
         ),
@@ -166,8 +174,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _pickImage(ImageSource.gallery);
       case 'camera':
         await _pickImage(ImageSource.camera);
+      case 'video':
+        await _pickVideo();
       case 'file':
         await _pickFile();
+    }
+  }
+
+  Future<void> _pickVideo() async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: ImageSource.gallery,
+        maxDuration: const Duration(minutes: 5),
+      );
+      if (picked == null) return;
+      await _sendFile(picked.path, picked.name);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
     }
   }
 
@@ -225,6 +250,109 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       isScrollControlled: true,
       builder: (_) => _StickerPackSheet(fileId: fileId, chatId: widget.chatId),
     );
+  }
+
+  void _openMedia(Message message) {
+    final api = ref.read(apiClientProvider);
+    if (api == null) return;
+    final messages =
+        ref.read(chatMessagesProvider(widget.chatId)).value?.messages ??
+        const <Message>[];
+    var media = messages.where((item) => item.isMediaAttachment).toList();
+    var index = media.indexWhere((item) => item.fileId == message.fileId);
+    if (index < 0) {
+      media = [message];
+      index = 0;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MediaViewerScreen(
+          api: api,
+          initialIndex: index < 0 ? 0 : index,
+          items: media
+              .map(
+                (item) => MediaViewerItem(
+                  fileId: item.fileId!,
+                  isVideo: item.isVideoAttachment,
+                  name: item.fileName,
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editMessage(Message message) async {
+    final controller = TextEditingController(text: message.text);
+    final text = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Изменить сообщение'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLines: null,
+          minLines: 1,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Текст сообщения'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(controller.text.trim()),
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    if (text == null || text.isEmpty || text == message.text) return;
+    try {
+      await ref
+          .read(chatMessagesProvider(widget.chatId).notifier)
+          .edit(message.id, text);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _deleteMessage(Message message) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Удалить сообщение?'),
+        content: const Text('Сообщение исчезнет у всех участников чата.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: FlashColors.red,
+            ),
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Удалить'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await ref
+          .read(chatMessagesProvider(widget.chatId).notifier)
+          .delete(message.id);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
   }
 
   void _scrollToBottom() {
@@ -290,6 +418,32 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   setState(() => _replyTo = message);
                 },
               ),
+              if (isMine && message.canEdit)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit_rounded),
+                  title: const Text('Изменить'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _editMessage(message);
+                  },
+                ),
+              if (isMine)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: FlashColors.red,
+                  ),
+                  title: const Text(
+                    'Удалить',
+                    style: TextStyle(color: FlashColors.red),
+                  ),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    _deleteMessage(message);
+                  },
+                ),
               if (!isMine && message.senderUsername.isNotEmpty)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -315,6 +469,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ),
       ),
     );
+  }
+
+  void _startCall(bool video) {
+    final chat = _chat;
+    if (chat == null || chat.otherUser == null) return;
+    ref.read(callControllerProvider.notifier).startCall(chat, video: video);
   }
 
   @override
@@ -371,6 +531,21 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
+        actions: [
+          if (canOpenProfile) ...[
+            IconButton(
+              tooltip: 'Аудиозвонок',
+              onPressed: () => _startCall(false),
+              icon: const Icon(Icons.call_rounded),
+            ),
+            IconButton(
+              tooltip: 'Видеозвонок',
+              onPressed: () => _startCall(true),
+              icon: const Icon(Icons.videocam_rounded),
+            ),
+          ],
+          const SizedBox(width: 4),
+        ],
         titleSpacing: 0,
         title: chat == null
             ? const Text('Чат')
@@ -423,14 +598,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
       ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: appearance.wallpaperPreset.colors,
-          ),
-        ),
+      body: _ChatBackdrop(
+        colors: appearance.wallpaperPreset.colors,
+        imagePath: appearance.hasCustomWallpaper
+            ? appearance.customWallpaperPath
+            : null,
         child: Column(
           children: [
             Expanded(
@@ -488,6 +660,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                                 '/users/${message.senderUsername}',
                               ),
                         onStickerTap: () => _openStickerPack(message.fileId!),
+                        onMediaTap: () => _openMedia(message),
                       );
                     },
                   );
@@ -508,6 +681,53 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onStickers: _openStickers,
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChatBackdrop extends StatelessWidget {
+  const _ChatBackdrop({
+    required this.colors,
+    required this.imagePath,
+    required this.child,
+  });
+
+  final List<Color> colors;
+  final String? imagePath;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final path = imagePath;
+    final file = path == null || path.isEmpty ? null : File(path);
+    final hasImage = file != null && file.existsSync();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (hasImage) ...[
+          Image.file(
+            file,
+            fit: BoxFit.cover,
+            cacheWidth: 1080,
+            errorBuilder: (_, _, _) => _gradient(),
+          ),
+          const ColoredBox(color: Color(0x73000000)),
+        ] else
+          _gradient(),
+        child,
+      ],
+    );
+  }
+
+  Widget _gradient() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
         ),
       ),
     );
@@ -568,6 +788,7 @@ class _MessageBubble extends StatelessWidget {
     required this.onReact,
     required this.onSenderTap,
     required this.onStickerTap,
+    required this.onMediaTap,
   });
 
   final Message message;
@@ -581,6 +802,7 @@ class _MessageBubble extends StatelessWidget {
   final ValueChanged<String> onReact;
   final VoidCallback? onSenderTap;
   final VoidCallback onStickerTap;
+  final VoidCallback onMediaTap;
 
   @override
   Widget build(BuildContext context) {
@@ -615,7 +837,11 @@ class _MessageBubble extends StatelessWidget {
             fileId: message.fileId!,
             isSticker: isSticker,
             isMine: isMine,
+            isVideo: message.isVideoAttachment,
+            fileName: message.fileName,
+            fileSize: message.fileSize,
             onStickerTap: onStickerTap,
+            onMediaTap: onMediaTap,
           ),
         if (showText) ...[
           if (hasFile) const SizedBox(height: 5),
@@ -813,13 +1039,21 @@ class _AttachmentView extends ConsumerWidget {
     required this.fileId,
     required this.isSticker,
     required this.isMine,
+    required this.isVideo,
     required this.onStickerTap,
+    required this.onMediaTap,
+    this.fileName,
+    this.fileSize,
   });
 
   final String fileId;
   final bool isSticker;
   final bool isMine;
+  final bool isVideo;
+  final String? fileName;
+  final int? fileSize;
   final VoidCallback onStickerTap;
+  final VoidCallback onMediaTap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -859,7 +1093,11 @@ class _AttachmentView extends ConsumerWidget {
         fileId: fileId,
         isSticker: isSticker,
         isMine: isMine,
+        isVideo: isVideo,
+        fileName: fileName,
+        fileSize: fileSize,
         onStickerTap: onStickerTap,
+        onMediaTap: onMediaTap,
       ),
     );
   }
@@ -871,14 +1109,22 @@ class _AttachmentContent extends StatelessWidget {
     required this.fileId,
     required this.isSticker,
     required this.isMine,
+    required this.isVideo,
     required this.onStickerTap,
+    required this.onMediaTap,
+    this.fileName,
+    this.fileSize,
   });
 
   final Uint8List bytes;
   final String fileId;
   final bool isSticker;
   final bool isMine;
+  final bool isVideo;
+  final String? fileName;
+  final int? fileSize;
   final VoidCallback onStickerTap;
+  final VoidCallback onMediaTap;
 
   Future<void> _open(BuildContext context) async {
     try {
@@ -932,6 +1178,10 @@ class _AttachmentContent extends StatelessWidget {
   Future<void> _showOptions(BuildContext context) async {
     if (isSticker) {
       onStickerTap();
+      return;
+    }
+    if (_isImage(bytes) || isVideo || _isVideo(bytes)) {
+      onMediaTap();
       return;
     }
     await showModalBottomSheet<void>(
@@ -989,6 +1239,41 @@ class _AttachmentContent extends StatelessWidget {
                     fit: BoxFit.contain,
                     gaplessPlayback: true,
                     errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  ),
+                )
+              : (isVideo || _isVideo(bytes))
+              ? Container(
+                  height: 156,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Stack(
+                    children: [
+                      const Center(
+                        child: Icon(
+                          Icons.play_circle_fill_rounded,
+                          size: 52,
+                          color: Colors.white,
+                        ),
+                      ),
+                      Positioned(
+                        left: 10,
+                        right: 10,
+                        bottom: 8,
+                        child: Text(
+                          fileName == null
+                              ? _labelFor(bytes, fallback: 'Видео')
+                              : '$fileName'
+                                    '${fileSize == null ? '' : ' · ${_formatSize(fileSize!)}'}',                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.white70,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               : Container(
@@ -1075,6 +1360,16 @@ class _AttachmentContent extends StatelessWidget {
     return isPng || isJpg || isGif || isWebp;
   }
 
+  static bool _isVideo(Uint8List bytes) {
+    if (bytes.length < 12) return false;
+    final head = String.fromCharCodes(
+      bytes.take(12),
+    ).replaceAll('\u0000', ' ');
+    if (head.contains('ftyp')) return true;
+    if (bytes[0] == 0x1A && bytes[1] == 0x45 && bytes[2] == 0xDF) return true;
+    return head.startsWith('RIFF') && head.contains('AVI');
+  }
+
   static String _extensionFor(Uint8List bytes) {
     if (bytes.length < 12) return '.bin';
     if (_isImage(bytes)) {
@@ -1104,10 +1399,16 @@ class _AttachmentContent extends StatelessWidget {
     };
   }
 
-  static String _labelFor(Uint8List bytes) {
+  static String _labelFor(Uint8List bytes, {String? fallback}) {
     final ext = _extensionFor(bytes);
-    if (ext == '.bin') return 'Файл';
+    if (ext == '.bin') return fallback ?? 'Файл';
     return 'Файл ${ext.substring(1).toUpperCase()}';
+  }
+
+  static String _formatSize(int bytes) {
+    if (bytes < 1024) return '$bytes Б';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} КБ';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} МБ';
   }
 }
 
@@ -1358,61 +1659,134 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
     ref.read(chatMessagesProvider(widget.chatId).notifier).sendSticker(fileId);
   }
 
+  Future<void> _manage() async {
+    final router = GoRouter.of(context);
+    Navigator.of(context).pop();
+    await router.push('/stickers');
+    if (!mounted) return;
+    setState(() => _future = _load());
+  }
+
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.6;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
     return SizedBox(
       height: maxHeight,
-      child: FutureBuilder<List<StickerPack>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          final packs = snapshot.data ?? const <StickerPack>[];
-          if (packs.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'У вас пока нет стикер-паков.\n'
-                  'Откройте чужой стикер в чате и добавьте его себе.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: FlashColors.textSecondary),
-                ),
-              ),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            children: [
-              for (final pack in packs) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 10, 4),
+            child: Row(
+              children: [
+                const Expanded(
                   child: Text(
-                    pack.name,
-                    style: const TextStyle(
-                      fontSize: 13,
+                    'Стикеры',
+                    style: TextStyle(
+                      fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final sticker in pack.stickers)
-                      _StickerThumb(
-                        fileId: sticker.fileId,
-                        onTap: () => _send(sticker.fileId),
-                      ),
-                  ],
+                TextButton.icon(
+                  onPressed: _manage,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Мои паки'),
                 ),
-                const SizedBox(height: 8),
               ],
-            ],
-          );
-        },
+            ),
+          ),
+          Expanded(
+            child: FutureBuilder<List<StickerPack>>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Не удалось загрузить стикеры\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: FlashColors.textSecondary,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                final packs = snapshot.data ?? const <StickerPack>[];
+                if (packs.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text(
+                            'У вас пока нет стикер-паков.\n'
+                            'Создайте свой пак или добавьте чужой, открыв '
+                            'стикер в чате.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: FlashColors.textSecondary),
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            onPressed: _manage,
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Создать пак'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                  children: [
+                    for (final pack in packs) ...[
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+                        child: Text(
+                          pack.name,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (pack.stickers.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 8, left: 4),
+                          child: Text(
+                            'Пак пока пуст',
+                            style: TextStyle(
+                              color: FlashColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        )
+                      else
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final sticker in pack.stickers)
+                              _StickerThumb(
+                                fileId: sticker.fileId,
+                                onTap: () => _send(sticker.fileId),
+                              ),
+                          ],
+                        ),
+                      const SizedBox(height: 8),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1443,7 +1817,19 @@ class _StickerPackSheetState extends ConsumerState<_StickerPackSheet> {
   Future<void> _load() async {
     final api = ref.read(apiClientProvider);
     try {
-      final pack = await api?.fetchStickerPackByFile(widget.fileId);
+      StickerPack? pack;
+      try {
+        pack = await api?.fetchStickerPackByFile(widget.fileId);
+      } catch (_) {
+        // Если сервер не отдал пак по file_id, ищем его в общем списке.
+        final packs = await api?.fetchStickerPacks() ?? const <StickerPack>[];
+        pack = packs.firstWhereOrNull(
+          (item) => item.stickers.any(
+            (sticker) => sticker.fileId == widget.fileId,
+          ),
+        );
+      }
+      if (pack == null) throw StateError('Стикер-пак не найден');
       if (!mounted) return;
       setState(() {
         _pack = pack;
@@ -1498,7 +1884,19 @@ class _StickerPackSheetState extends ConsumerState<_StickerPackSheet> {
     return SizedBox(
       height: maxHeight,
       child: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircularProgressIndicator(),
+                  SizedBox(height: 12),
+                  Text(
+                    'Загружаем стикер-пак…',
+                    style: TextStyle(color: FlashColors.textSecondary),
+                  ),
+                ],
+              ),
+            )
           : _error != null
           ? Center(
               child: Padding(
@@ -1555,6 +1953,15 @@ class _StickerPackSheetState extends ConsumerState<_StickerPackSheet> {
                       : const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Добавить себе'),
                 )
+              else if (pack.isMine)
+                TextButton(
+                  onPressed: () {
+                    final router = GoRouter.of(context);
+                    Navigator.of(context).pop();
+                    router.push('/stickers');
+                  },
+                  child: const Text('Управление'),
+                )
               else
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 8),
@@ -1580,22 +1987,30 @@ class _StickerPackSheetState extends ConsumerState<_StickerPackSheet> {
           ),
         ),
         Expanded(
-          child: GridView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-            ),
-            itemCount: pack.stickers.length,
-            itemBuilder: (context, index) {
-              final sticker = pack.stickers[index];
-              return _StickerThumb(
-                fileId: sticker.fileId,
-                onTap: () => _send(sticker.fileId),
-              );
-            },
-          ),
+          child: pack.stickers.isEmpty
+              ? const Center(
+                  child: Text(
+                    'В этом паке пока нет стикеров',
+                    style: TextStyle(color: FlashColors.textSecondary),
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisSpacing: 10,
+                        crossAxisSpacing: 10,
+                      ),
+                  itemCount: pack.stickers.length,
+                  itemBuilder: (context, index) {
+                    final sticker = pack.stickers[index];
+                    return _StickerThumb(
+                      fileId: sticker.fileId,
+                      onTap: () => _send(sticker.fileId),
+                    );
+                  },
+                ),
         ),
       ],
     );

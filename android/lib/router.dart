@@ -4,14 +4,15 @@ import 'package:go_router/go_router.dart';
 
 import 'models/chat.dart';
 import 'screens/appearance_screen.dart';
-import 'screens/chat_list_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/profile_edit_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/servers_screen.dart';
-import 'screens/settings_screen.dart';
 import 'screens/splash_screen.dart';
+import 'screens/stickers_screen.dart';
+import 'screens/user_profile_screen.dart';
 import 'state/app_controller.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -28,7 +29,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/register', builder: (_, _) => const RegisterScreen()),
       GoRoute(
         path: '/chats',
-        builder: (_, _) => const ChatListScreen(),
+        builder: (_, _) => const HomeShell(index: 0),
         routes: [
           GoRoute(
             path: ':id',
@@ -41,7 +42,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings',
-        builder: (_, _) => const SettingsScreen(),
+        builder: (_, _) => const HomeShell(index: 1),
         routes: [
           GoRoute(
             path: 'profile',
@@ -53,6 +54,12 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
         ],
       ),
+      GoRoute(
+        path: '/users/:username',
+        builder: (context, state) =>
+            UserProfileScreen(username: state.pathParameters['username'] ?? ''),
+      ),
+      GoRoute(path: '/stickers', builder: (_, _) => const StickersScreen()),
     ],
     redirect: (context, state) {
       final app = ref.read(appControllerProvider);

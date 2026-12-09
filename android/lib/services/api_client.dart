@@ -156,6 +156,20 @@ class ApiClient {
     throw const ApiException('Сервер вернул неожиданный ответ');
   });
 
+  /// ICE-серверы для WebRTC (STUN/TURN), настроенные на сервере Flash.
+  Future<List<Map<String, dynamic>>> fetchIceServers() => _guard(() async {
+    final response = await _dio.get('/api/ice');
+    final data = response.data;
+    final raw = data is Map ? data['ice_servers'] : null;
+    if (raw is List) {
+      return raw
+          .whereType<Map>()
+          .map((item) => item.cast<String, dynamic>())
+          .toList(growable: false);
+    }
+    return const [];
+  });
+
   Future<AppUser> fetchUser(String username) => _guard(() async {
     final response = await _dio.get(
       '/api/users/${Uri.encodeComponent(username)}',
@@ -366,6 +380,69 @@ class ApiClient {
   Future<void> subscribeStickerPack(String packId) => _guard(() async {
     await _dio.post('/api/stickers/packs/subscribe', data: {'pack_id': packId});
   });
+
+  Future<String> createStickerPack(String name) => _guard(() async {
+    final response = await _dio.post(
+      '/api/stickers/packs/create',
+      data: {'name': name.trim()},
+    );
+    final data = response.data;
+    if (data is Map && data['id'] is String) return data['id'] as String;
+    throw const ApiException('Сервер не создал стикер-пак');
+  });
+
+  Future<void> deleteStickerPack(String packId) => _guard(() async {
+    await _dio.post(
+      '/api/stickers/packs/delete',
+      data: {'pack_id': packId},
+    );
+  });
+
+  Future<String> addStickerToPack({
+    required String packId,
+    required String path,
+    required String fileName,
+  }) => _guard(() async {
+    final digest = await sha256.bind(File(path).openRead()).first;
+    final form = FormData.fromMap({
+      'pack_id': packId,
+      'hash': digest.toString(),
+      'sticker': await MultipartFile.fromFile(path, filename: fileName),
+    });
+    final response = await _dio.post('/api/stickers/add', data: form);
+    final data = response.data;
+    if (data is Map && data['file_id'] is String) {
+      return data['file_id'] as String;
+    }
+    throw const ApiException('Сервер не добавил стикер');
+  });
+
+  Future<void> editMessage({
+    required String msgId,
+    required String contentEncrypted,
+    required String iv,
+  }) => _guard(() async {
+    await _dio.post(
+      '/api/messages/edit',
+      data: {
+        'msg_id': msgId,
+        'content_encrypted': contentEncrypted,
+        'iv': iv,
+      },
+    );
+  });
+
+  Future<void> deleteMessage(String msgId) => _guard(() async {
+    await _dio.post('/api/messages/delete', data: {'msg_id': msgId});
+  });
+
+  String fileUrl(String fileId) => '${profile.baseUrl}/api/files/$fileId';
+
+  Map<String, String> get fileHeaders => {
+    if (token != null && token!.isNotEmpty) 'Authorization': 'Bearer $token',
+    if (connectToken != null && connectToken!.isNotEmpty)
+      'X-Connect-Token': connectToken!,
+  };
 
   Future<void> markRead(String chatId) => _guard(() async {
     await _dio.post('/api/chats/read', data: {'chat_id': chatId});

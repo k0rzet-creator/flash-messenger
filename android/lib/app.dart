@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/theme.dart';
 import 'router.dart';
+import 'screens/call_overlay.dart';
 import 'state/appearance_controller.dart';
 
 class FlashApp extends ConsumerWidget {
@@ -15,6 +16,7 @@ class FlashApp extends ConsumerWidget {
     final theme = FlashTheme.dark(
       accent: appearance?.accent ?? FlashColors.accent,
     );
+    final textScale = appearance?.textScale ?? 1;
     return MaterialApp.router(
       title: 'Flash',
       debugShowCheckedModeBanner: false,
@@ -22,6 +24,18 @@ class FlashApp extends ConsumerWidget {
       darkTheme: theme,
       themeMode: ThemeMode.dark,
       routerConfig: router,
+      builder: (context, child) {
+        final content = CallOverlayHost(
+          child: child ?? const SizedBox.shrink(),
+        );
+        if ((textScale - 1).abs() < 0.01) return content;
+        return MediaQuery(
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(textScale)),
+          child: content,
+        );
+      },
     );
   }
 }

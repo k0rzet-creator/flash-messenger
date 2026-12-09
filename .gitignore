@@ -1,0 +1,41 @@
+# Secrets / local config
+server/server.json
+server/.env
+*.env
+android/key.properties
+*.jks
+*.keystore
+*.p12
+serviceAccountKey*.json
+google-services.json
+
+# Databases, uploads, logs
+server/data/
+server/uploads/
+*.db
+*.db-shm
+*.db-wal
+*.log
+
+# Dependencies / builds
+node_modules/
+server/dist/
+android/build/
+android/.dart_tool/
+android/.flutter-plugins-dependencies
+android/.gradle/
+android/local.properties
+**/.idea/
+*.iml
+
+# Build artifacts
+*.apk
+*.aab
+*.ipa
+build/
+dist/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
