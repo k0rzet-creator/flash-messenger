@@ -1163,7 +1163,7 @@
 <script>
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
   window.addEventListener("pageshow", () => {
-    if (!location.hash) window.scrollTo(0, 0);
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
 </script>
 </body>
