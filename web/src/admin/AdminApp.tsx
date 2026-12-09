@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { BrandLogo } from "../components/Icons";
 
 interface AdminStats {
     users: number;
@@ -225,9 +226,10 @@ export function AdminApp() {
     if (!token) {
         return (
             <div className="admin-login">
+                <img className="admin-watermark" src="/android-chrome-192x192.png" alt="" aria-hidden="true" />
                 <form className="admin-login-card" onSubmit={login}>
                     <div className="admin-brand">
-                        <span className="admin-mark">⚡</span>
+                        <BrandLogo size={38} />
                         Flash Admin
                     </div>
                     <p className="admin-hint">
@@ -271,7 +273,7 @@ export function AdminApp() {
         <div className="admin-layout">
             <div className="admin-top">
                 <div className="admin-brand">
-                    <span className="admin-mark">⚡</span>
+                    <BrandLogo size={38} />
                     Flash Admin
                 </div>
                 <span style={{ flex: 1 }} />

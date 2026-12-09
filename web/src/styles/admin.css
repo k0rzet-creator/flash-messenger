@@ -49,6 +49,8 @@ button {
 }
 
 .admin-login {
+    position: relative;
+    overflow: hidden;
     min-height: 100%;
     display: grid;
     place-items: center;
@@ -56,7 +58,21 @@ button {
     background: radial-gradient(900px 600px at 50% -10%, #1a1a24, #08080a 70%);
 }
 
+.admin-watermark {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: min(72vw, 560px);
+    height: auto;
+    transform: translate(-50%, -50%) rotate(-8deg);
+    opacity: 0.045;
+    pointer-events: none;
+    user-select: none;
+}
+
 .admin-login-card {
+    position: relative;
+    z-index: 1;
     width: min(100%, 380px);
     background: var(--surface);
     border: 1px solid var(--border);
@@ -245,18 +261,19 @@ button {
     letter-spacing: -0.03em;
 }
 
-.admin-mark {
+.admin-brand .brand-mark {
     width: 38px;
     height: 38px;
     border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: linear-gradient(145deg, #ff2d6f, #ff5c8a);
-    color: #fff;
 }
 
 @media (max-width: 520px) {
     .admin-layout {
         padding: 16px 12px 60px;
+    }
+
+    .admin-watermark {
+        width: 88vw;
+        opacity: 0.04;
     }
 }
