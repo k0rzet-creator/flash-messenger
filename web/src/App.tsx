@@ -13,7 +13,7 @@ import { MediaViewer } from "./components/MediaViewer";
 import { ProfileModal } from "./components/ProfileModal";
 import { CreateChatModal } from "./components/CreateChatModal";
 import { Toasts } from "./components/ui";
-import { Icon } from "./components/Icons";
+import { BrandLogo } from "./components/Icons";
 
 function readChatFromUrl(): string | null {
     const params = new URLSearchParams(window.location.search);
@@ -118,7 +118,7 @@ export function App() {
             <div className="splash">
                 <div className="brand">
                     <span className="brand-mark">
-                        <Icon name="send" size={22} />
+                        <BrandLogo size={22} />
                     </span>
                     Flash
                 </div>

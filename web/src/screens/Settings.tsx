@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { useStore } from "../store";
 import { useUi } from "../uiStore";
-import { Icon } from "../components/Icons";
+import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, Modal } from "../components/ui";
 import { api } from "../lib/api";
 import { translateError } from "../lib/errors";
@@ -360,7 +360,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                 <div className="about-box">
                     <div className="brand" style={{ fontSize: 22 }}>
                         <span className="brand-mark">
-                            <Icon name="send" size={20} />
+                            <BrandLogo size={20} />
                         </span>
                         Flash Messenger
                     </div>

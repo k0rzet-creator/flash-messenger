@@ -13,7 +13,7 @@ import {
     getActiveServer,
 } from "../lib/session";
 import { translateError } from "../lib/errors";
-import { Icon } from "../components/Icons";
+import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, ContextMenu, Modal, useContextMenu } from "../components/ui";
 
 declare global {
@@ -156,7 +156,7 @@ export function AuthScreen() {
             <aside className="auth-hero">
                 <div className="brand">
                     <span className="brand-mark">
-                        <Icon name="send" size={21} />
+                        <BrandLogo size={21} />
                     </span>
                     Flash
                 </div>

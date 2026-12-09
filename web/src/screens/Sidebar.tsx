@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import type { Chat, User } from "../types";
-import { Icon } from "../components/Icons";
+import { BrandLogo, Icon } from "../components/Icons";
 import {
     Avatar,
     ChatSkeleton,
@@ -179,7 +179,7 @@ export function Sidebar() {
             <div className="sidebar-header">
                 <div className="brand">
                     <span className="brand-mark">
-                        <Icon name="send" size={18} />
+                        <BrandLogo size={18} />
                     </span>
                     Flash
                 </div>

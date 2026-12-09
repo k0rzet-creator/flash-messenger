@@ -206,3 +206,15 @@ export function Icon({ name, size = 20, ...rest }: IconProps) {
         </svg>
     );
 }
+
+/**
+ * The Flash brand mark: the lightning from the app icon.
+ * Kept as a filled path (unlike Icon) so it stays crisp at small sizes.
+ */
+export function BrandLogo({ size = 22 }: { size?: number }) {
+    return (
+        <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M14.06 2.58 6 14.3h4.78l-1.03 7.03L18 10.08h-4.5z" />
+        </svg>
+    );
+}
