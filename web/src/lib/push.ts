@@ -54,7 +54,7 @@ export async function disablePush(): Promise<void> {
     await subscription.unsubscribe().catch(() => undefined);
 }
 
-/** Called after login when permission was already granted — never prompts by itself. */
+/** Called after login when permission was already granted - never prompts by itself. */
 export async function syncPush() {
     if (!pushSupported() || Notification.permission !== "granted") return;
     await enablePush().catch(() => undefined);

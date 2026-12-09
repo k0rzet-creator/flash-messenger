@@ -208,7 +208,7 @@ export function Icon({ name, size = 20, ...rest }: IconProps) {
 }
 
 /**
- * Flash brand mark — the real app icon from /android-chrome-192x192.png.
+ * Flash brand mark - the real app icon from /android-chrome-192x192.png.
  */
 export function BrandLogo({ size = 42 }: { size?: number }) {
     return (

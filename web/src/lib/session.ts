@@ -45,7 +45,7 @@ export async function bootstrap() {
             const authFailure = e instanceof ApiError && (e.status === 401 || e.status === 403);
             store.setSession(null, null);
             store.setAuthorized(false);
-            if (authFailure) store.setSessionNotice("Сессия истекла — войди заново");
+            if (authFailure) store.setSessionNotice("Сессия истекла - войди заново");
         }
     }
 
@@ -224,7 +224,7 @@ export function expireSession() {
     setApiContext({ token: null, connectToken: null });
 
     if (hadAccount) {
-        store.setSessionNotice("Сессия истекла — войди заново");
+        store.setSessionNotice("Сессия истекла - войди заново");
     }
 }
 
@@ -258,7 +258,7 @@ export async function selectServer(id: string) {
         } catch (e) {
             const authFailure = e instanceof ApiError && (e.status === 401 || e.status === 403);
             store.setSession(null, null);
-            if (authFailure) store.setSessionNotice("Сессия истекла — войди заново");
+            if (authFailure) store.setSessionNotice("Сессия истекла - войди заново");
         }
     }
     store.setAuthorized(false);

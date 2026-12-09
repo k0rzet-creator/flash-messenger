@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Flash web client — design tokens (synchronised with flash-android theme.dart)
+   Flash web client - design tokens (synchronised with flash-android theme.dart)
    ========================================================================== */
 
 :root {
@@ -2347,7 +2347,7 @@ audio.file-audio {
     display: block;
 }
 
-/* The auth card already styles its intro subtitle with .sub — keep the checkbox
+/* The auth card already styles its intro subtitle with .sub - keep the checkbox
    description on its own line instead of inheriting the pulled-up spacing. */
 .auth-card .settings-row .sub {
     margin-top: 2px;

@@ -131,7 +131,7 @@ export function Composer({
                     <textarea
                         ref={textarea}
                         rows={1}
-                        placeholder={blocked || (files.length ? `Файлов: ${files.length} — Enter, чтобы отправить` : "Сообщение")}
+                        placeholder={blocked || (files.length ? `Файлов: ${files.length} - Enter, чтобы отправить` : "Сообщение")}
                         value={text}
                         disabled={!!blocked}
                         onChange={(e) => {
@@ -177,7 +177,7 @@ export function Composer({
             </div>
 
             <div className="composer-hint">
-                {blocked || (sending ? "Отправляем…" : "Enter — отправить · Shift+Enter — новая строка")}
+                {blocked || (sending ? "Отправляем…" : "Enter - отправить · Shift+Enter - новая строка")}
             </div>
 
             <input

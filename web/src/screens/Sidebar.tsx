@@ -268,7 +268,7 @@ export function Sidebar() {
                         <EmptyState
                             icon="send"
                             title="Пока пусто"
-                            text="Начни диалог или создай группу — всё начнётся здесь."
+                            text="Начни диалог или создай группу - всё начнётся здесь."
                             action={
                                 <button className="btn btn-outline btn-sm" onClick={() => openCreateChat("group")}>
                                     <Icon name="plus" size={15} /> Создать чат

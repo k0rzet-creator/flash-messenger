@@ -1,7 +1,7 @@
 const ERROR_MESSAGES: Record<string, string> = {
-    username_too_short: "Ник слишком короткий — минимум 3 символа (латиница, цифры, _)",
+    username_too_short: "Ник слишком короткий - минимум 3 символа (латиница, цифры, _)",
     username_taken: "Этот ник уже занят",
-    password_too_short: "Пароль слишком короткий — минимум 6 символов",
+    password_too_short: "Пароль слишком короткий - минимум 6 символов",
     invalid_credentials: "Неверный логин или пароль",
     missing_fields: "Заполни все поля",
     missing_name: "Введи название",

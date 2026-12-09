@@ -188,7 +188,7 @@ export function AdminApp() {
                 await reload();
             },
             async badge(user: AdminUser) {
-                const badge = prompt("Бейдж (пусто — убрать):", user.badge || "");
+                const badge = prompt("Бейдж (пусто - убрать):", user.badge || "");
                 if (badge === null) return;
                 await adminFetch("/api/admin/badge", {
                     method: "POST",
@@ -300,19 +300,19 @@ export function AdminApp() {
                 <div className="admin-card">
                     <div className="admin-stats">
                         <div className="stat-tile">
-                            <div className="n">{stats?.users ?? "—"}</div>
+                            <div className="n">{stats?.users ?? "-"}</div>
                             <div className="l">Пользователей</div>
                         </div>
                         <div className="stat-tile">
-                            <div className="n">{stats?.chats ?? "—"}</div>
+                            <div className="n">{stats?.chats ?? "-"}</div>
                             <div className="l">Чатов</div>
                         </div>
                         <div className="stat-tile">
-                            <div className="n">{stats?.messages ?? "—"}</div>
+                            <div className="n">{stats?.messages ?? "-"}</div>
                             <div className="l">Сообщений</div>
                         </div>
                         <div className="stat-tile">
-                            <div className="n">{stats?.online ?? "—"}</div>
+                            <div className="n">{stats?.online ?? "-"}</div>
                             <div className="l">Онлайн-подключений</div>
                         </div>
                     </div>
@@ -370,19 +370,19 @@ export function AdminApp() {
                         <div className="tech-grid">
                             <div className="row">
                                 <span>Аптайм</span>
-                                <span>{tech ? formatUptime(tech.uptime) : "—"}</span>
+                                <span>{tech ? formatUptime(tech.uptime) : "-"}</span>
                             </div>
                             <div className="row">
                                 <span>Память (RSS)</span>
-                                <span>{tech?.memory_rss || "—"}</span>
+                                <span>{tech?.memory_rss || "-"}</span>
                             </div>
                             <div className="row">
                                 <span>Node.js</span>
-                                <span>{tech?.node_version || "—"}</span>
+                                <span>{tech?.node_version || "-"}</span>
                             </div>
                             <div className="row">
                                 <span>Платформа</span>
-                                <span>{tech?.platform || "—"}</span>
+                                <span>{tech?.platform || "-"}</span>
                             </div>
                         </div>
                     </div>
@@ -405,7 +405,7 @@ export function AdminApp() {
             {tab === "broadcast" && (
                 <div className="admin-card">
                     <p className="admin-hint" style={{ marginBottom: 14 }}>
-                        Системное сообщение получат все, кто сейчас в сети. Отправитель — System.
+                        Системное сообщение получат все, кто сейчас в сети. Отправитель - System.
                     </p>
                     <div className="broadcast-box">
                         <input

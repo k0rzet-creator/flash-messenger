@@ -71,7 +71,7 @@ self.addEventListener("fetch", (event) => {
         return;
     }
 
-    // Vite emits content-hashed files under /assets — they are safe to cache forever.
+    // Vite emits content-hashed files under /assets - they are safe to cache forever.
     if (url.pathname.startsWith("/assets/")) {
         event.respondWith(cacheFirst(event.request));
         return;
