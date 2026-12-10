@@ -26,6 +26,7 @@ const ERROR_MESSAGES: Record<string, string> = {
     only_admins_can_post: "Писать в канал могут только админы",
     muted: "Ты в муте в этом чате",
     invalid_file_type: "Этот тип файла не поддерживается",
+    invalid_file_content: "Файл заблокирован: внутри опасное содержимое",
     invalid_image: "Файл не похож на изображение",
     file_too_large: "Файл слишком большой (максимум 50 МБ)",
     upload_failed: "Не удалось загрузить файл",
@@ -42,6 +43,8 @@ const ERROR_MESSAGES: Record<string, string> = {
     http_403: "Доступ запрещён",
     http_404: "Не найдено",
     http_500: "Ошибка сервера",
+    bad_request: "Сервер не принял файл",
+    server_error: "Ошибка сервера",
     network: "Нет соединения с сервером",
     offline: "Сервер недоступен",
 };

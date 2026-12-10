@@ -193,13 +193,50 @@ const upload = multer({
     storage,
     limits: { fileSize: 50 * 1024 * 1024 },
     fileFilter: (req, file, cb) => {
-        const allowedMimes = ['image/', 'video/', 'audio/'];
-        const allowedExact = ['application/pdf', 'application/octet-stream', 'application/zip',
-            'application/x-zip-compressed', 'application/x-rar-compressed', 'application/x-7z-compressed'];
-        if (allowedMimes.some(p => file.mimetype.startsWith(p)) || allowedExact.includes(file.mimetype)) cb(null, true);
-        else cb(new Error('invalid_file_type'));
+        // Messengers should be able to send arbitrary documents. Block only
+        // content that can execute in the browser origin when opened directly.
+        const blockedExt = new Set([".html", ".htm", ".xhtml", ".shtml", ".svg", ".js", ".mjs", ".php", ".phtml"]);
+        const blockedMimes = new Set([
+            "text/html",
+            "application/xhtml+xml",
+            "image/svg+xml",
+            "application/javascript",
+            "text/javascript",
+            "application/x-javascript",
+        ]);
+        const ext = path.extname(file.originalname).toLowerCase();
+        if (blockedExt.has(ext) || blockedMimes.has(file.mimetype)) {
+            return cb(new Error("invalid_file_type"));
+        }
+        cb(null, true);
     }
 });
+
+// HTML/XML/SVG/JS disguised under a harmless extension must not be stored.
+function startsWithActiveContent(filePath) {
+    try {
+        const buffer = Buffer.alloc(256);
+        const fd = fs.openSync(filePath, "r");
+        const bytesRead = fs.readSync(fd, buffer, 0, buffer.length, 0);
+        fs.closeSync(fd);
+        const head = buffer
+            .toString("utf8", 0, bytesRead)
+            .replace(/^\uFEFF/, "")
+            .trimStart()
+            .toLowerCase();
+        return (
+            head.startsWith("<!doctype html") ||
+            head.startsWith("<html") ||
+            head.startsWith("<head") ||
+            head.startsWith("<body") ||
+            head.startsWith("<?xml") ||
+            head.startsWith("<svg") ||
+            head.startsWith("<script")
+        );
+    } catch (e) {
+        return false;
+    }
+}
 
 function checkMagicBytes(filePath, allowedTypes) {
     try {
@@ -894,7 +931,7 @@ app.post("/api/upload", rateLimitMiddleware("upload", 30, 60000), auth, upload.s
         return res.status(403).json({ error: "not_member" });
     }
 
-    if (!checkMagicBytes(req.file.path, ['image', 'video', 'audio', 'pdf', 'archive'])) {
+    if (startsWithActiveContent(req.file.path)) {
         try { fs.unlinkSync(req.file.path); } catch(e) {}
         return res.status(400).json({ error: "invalid_file_content" });
     }
@@ -1318,5 +1355,23 @@ setInterval(() => {
     const now = Date.now();
     for (const [id, call] of activeCalls) if (now - call.created_at > 120000) { activeCalls.delete(id); sendWs(call.from, { type: "call_end", call_id: id, reason: "timeout" }); sendWs(call.to, { type: "call_end", call_id: id, reason: "timeout" }); }
 }, 30000).unref();
+
+// Multer and other upload errors must answer as JSON, otherwise the client
+// only sees an HTML 500 and shows "Ошибка сервера".
+app.use((err, req, res, next) => {
+    if (res.headersSent) return next(err);
+    if (err instanceof multer.MulterError) {
+        const code = err.code === "LIMIT_FILE_SIZE" ? "file_too_large" : "upload_failed";
+        return res.status(400).json({ error: code });
+    }
+    if (err && err.message === "invalid_file_type") {
+        return res.status(400).json({ error: "invalid_file_type" });
+    }
+    if (err && (err.status === 400 || err.statusCode === 400)) {
+        return res.status(400).json({ error: "bad_request" });
+    }
+    logError("Unhandled request error: " + (err && err.stack ? err.stack : err));
+    res.status(500).json({ error: "server_error" });
+});
 
 server.listen(PORT, "0.0.0.0", () => { console.log(`\n${colors.green}SERVER STARTED on port ${PORT}${colors.reset}\n`); });
