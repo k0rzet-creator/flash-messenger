@@ -160,6 +160,8 @@ export async function sendMessage(payload: {
     files?: File[];
     stickerFileId?: string;
     replyTo?: string | null;
+    kind?: "text" | "voice" | "video_note";
+    duration?: number;
 }) {
     const store = useStore.getState();
     const chatId = store.activeChatId;
@@ -219,6 +221,8 @@ export async function sendMessage(payload: {
                     file_id: uploaded[i],
                     is_sticker: 0,
                     reply_to: i === 0 ? payload.replyTo || null : null,
+                    kind: payload.kind || "text",
+                    duration: payload.duration || 0,
                 }),
             });
             const real = normalizeIncoming(msg, isLast ? text : "", store.user?.username);

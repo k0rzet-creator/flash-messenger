@@ -3,6 +3,8 @@ import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, Modal } from "../components/ui";
+import { UserName } from "../components/UserName";
+import { NAME_STYLES, nameStylePreview } from "../lib/nameStyles";
 import { api } from "../lib/api";
 import { translateError } from "../lib/errors";
 import { disablePush, enablePush, pushPermission, pushSupported } from "../lib/push";
@@ -77,6 +79,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const [username, setUsername] = useState(user?.username || "");
     const [displayName, setDisplayName] = useState(user?.display_name || "");
     const [bio, setBio] = useState(user?.bio || "");
+    const [nameStyle, setNameStyle] = useState(user?.name_style || "");
     const [status, setStatus] = useState("");
     const [statusError, setStatusError] = useState(false);
     const [pushOn, setPushOn] = useState(pushPermission() === "granted");
@@ -100,7 +103,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
             if (clean.length < 3) throw new Error("username_too_short");
             await api("/api/profile", {
                 method: "POST",
-                body: JSON.stringify({ username: clean, display_name: displayName, bio }),
+                body: JSON.stringify({ username: clean, display_name: displayName, bio, name_style: nameStyle }),
             });
             await refreshMe();
             setStatus("Сохранено");
@@ -175,7 +178,9 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                             </span>
                         </button>
                         <div>
-                            <div className="name">{user?.display_name || user?.username}</div>
+                            <div className="name">
+                                <UserName name={user?.display_name || user?.username} styleId={user?.name_style} />
+                            </div>
                             <div className="username">@{user?.username}</div>
                         </div>
                     </div>
@@ -191,6 +196,29 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     <div className="field">
                         <label>О себе</label>
                         <textarea className="textarea" rows={2} value={bio} onChange={(e) => setBio(e.target.value)} />
+                    </div>
+                    <div className="field">
+                        <label>Стиль имени</label>
+                        <div className="name-style-grid">
+                            <button
+                                type="button"
+                                className={`name-style-chip${!nameStyle ? " active" : ""}`}
+                                onClick={() => setNameStyle("")}
+                            >
+                                Обычный
+                            </button>
+                            {NAME_STYLES.map((item) => (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    className={`name-style-chip${nameStyle === item.id ? " active" : ""}`}
+                                    onClick={() => setNameStyle(item.id)}
+                                >
+                                    <span style={nameStylePreview(item)}>{item.label}</span>
+                                </button>
+                            ))}
+                        </div>
+                        <span className="form-hint">Стиль виден всем в чатах и профиле</span>
                     </div>
                     <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
                         <button className="btn btn-primary" onClick={() => void saveProfile()}>

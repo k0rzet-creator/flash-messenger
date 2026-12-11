@@ -7,6 +7,34 @@ import { handleCallSignal, onSocketClosed, onSocketOpen } from "./calls";
 
 type Outgoing = Record<string, unknown>;
 
+let notifyCtx: AudioContext | null = null;
+
+function playNotifySound() {
+    try {
+        const Ctx =
+            window.AudioContext ||
+            (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctx) return;
+        if (!notifyCtx) notifyCtx = new Ctx();
+        if (notifyCtx.state === "suspended") void notifyCtx.resume();
+        const now = notifyCtx.currentTime;
+        const gain = notifyCtx.createGain();
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.09, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+        gain.connect(notifyCtx.destination);
+        const osc = notifyCtx.createOscillator();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.12);
+        osc.connect(gain);
+        osc.start(now);
+        osc.stop(now + 0.36);
+    } catch {
+        /* ignore */
+    }
+}
+
 class LiveConnection {
     private ws: WebSocket | null = null;
     private pingTimer: number | null = null;
@@ -262,7 +290,17 @@ class LiveConnection {
         if (store.user && message.sender_id === store.user.id) return;
         const chat = store.chats.find((c) => c.id === message.chat_id);
         const title = chat?.type === "direct" ? senderName : chat?.name || "Flash";
-        const body = message.file_id ? (message.is_sticker ? "Стикер" : "Файл") : text || "Новое сообщение";
+        const body =
+            message.kind === "voice"
+                ? "Голосовое сообщение"
+                : message.kind === "video_note"
+                  ? "Видеосообщение"
+                  : message.file_id
+                    ? message.is_sticker
+                        ? "Стикер"
+                        : "Файл"
+                    : text || "Новое сообщение";
+        playNotifySound();
 
         const flashApp = (window as unknown as { flashApp?: { showNotification?: (p: unknown) => void } }).flashApp;
         if (flashApp?.showNotification) {

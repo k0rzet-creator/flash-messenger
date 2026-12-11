@@ -6,6 +6,7 @@ import { Icon } from "../components/Icons";
 import { Avatar, ContextMenu, EmptyState, Modal, Sheet, Spinner, useContextMenu } from "../components/ui";
 import type { MenuEntry } from "../components/ui";
 import { MessageBubble } from "../components/MessageBubble";
+import { UserName } from "../components/UserName";
 import { Composer } from "../components/Composer";
 import {
     deleteChat,
@@ -266,7 +267,10 @@ export function ChatPane() {
                     />
                     <span style={{ minWidth: 0 }}>
                         <span className="chat-header-name">
-                            {title}
+                            <UserName
+                                name={title}
+                                styleId={isDirect ? chat.other_user?.name_style : null}
+                            />
                             {chat.other_user?.badge && <span className="badge">{chat.other_user.badge}</span>}
                         </span>
                         <span className={`chat-header-status${isOnline ? " online" : ""}`}>{status}</span>

@@ -2,6 +2,7 @@ import { useUi } from "../uiStore";
 import { useStore } from "../store";
 import { Icon } from "./Icons";
 import { Avatar, Modal } from "./ui";
+import { UserName } from "./UserName";
 import { openChat, openDirect } from "../lib/chats";
 import { startCall } from "../lib/calls";
 import { formatLastSeen } from "../lib/format";
@@ -28,7 +29,10 @@ export function ProfileModal() {
                 <Avatar user={profileUser} size="xl" online={online} />
                 <div style={{ minWidth: 0 }}>
                     <div className="name">
-                        {profileUser.display_name || profileUser.username}
+                        <UserName
+                            name={profileUser.display_name || profileUser.username}
+                            styleId={profileUser.name_style}
+                        />
                         {profileUser.badge && <span className="badge">{profileUser.badge}</span>}
                     </div>
                     <div className="username">@{profileUser.username}</div>

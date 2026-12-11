@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../core/user_name_style.dart';
 import '../models/chat.dart';
 import '../models/user.dart';
 import '../state/app_controller.dart';
@@ -180,8 +181,9 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Flexible(
-                        child: Text(
+                        child: StyledUserName(
                           user?.label ?? widget.username,
+                          styleId: user?.nameStyle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

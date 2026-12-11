@@ -3,6 +3,7 @@ import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import type { Chat, User } from "../types";
 import { BrandLogo, Icon } from "../components/Icons";
+import { UserName } from "../components/UserName";
 import {
     Avatar,
     ChatSkeleton,
@@ -297,7 +298,12 @@ export function Sidebar() {
                                 />
                                 <span className="chat-tile-main">
                                     <span className="chat-tile-top">
-                                        <span className="chat-tile-name">{title}</span>
+                                        <span className="chat-tile-name">
+                                            <UserName
+                                                name={title}
+                                                styleId={isDirect ? chat.other_user?.name_style : null}
+                                            />
+                                        </span>
                                         {chat.other_user?.badge && <span className="badge">{chat.other_user.badge}</span>}
                                         {chat.is_pinned ? (
                                             <span className="chat-tile-flag">
@@ -345,7 +351,9 @@ export function Sidebar() {
                 <button className="user-mini" onClick={openSettings}>
                     <Avatar user={user} size="sm" />
                     <span className="user-mini-text">
-                        <span className="user-mini-name">{user?.display_name || user?.username}</span>
+                        <span className="user-mini-name">
+                            <UserName name={user?.display_name || user?.username} styleId={user?.name_style} />
+                        </span>
                         <span className="user-mini-username">@{user?.username}</span>
                     </span>
                 </button>

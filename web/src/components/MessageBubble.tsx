@@ -1,13 +1,149 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Chat, ChatMember, DecryptedMessage } from "../types";
 import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import { Icon } from "./Icons";
 import { Avatar } from "./ui";
 import { StickerImage } from "./StickerPicker";
+import { UserName } from "./UserName";
 import { fetchFileMeta, downloadUrl, formatBytes } from "../lib/files";
 import { formatTime } from "../lib/format";
 import { reactToMessage, resolveReply } from "../lib/chats";
+
+function useMediaMeta(fileId?: string | null) {
+    const [meta, setMeta] = useState<{ url: string; mime: string; size: number } | null>(null);
+    const [failed, setFailed] = useState(false);
+    useEffect(() => {
+        let alive = true;
+        if (!fileId) return;
+        setMeta(null);
+        setFailed(false);
+        fetchFileMeta(fileId)
+            .then((m) => alive && setMeta(m))
+            .catch(() => alive && setFailed(true));
+        return () => {
+            alive = false;
+        };
+    }, [fileId]);
+    return { meta, failed };
+}
+
+function formatDuration(seconds: number) {
+    const value = Math.max(0, Math.round(seconds));
+    return `${Math.floor(value / 60)}:${String(value % 60).padStart(2, "0")}`;
+}
+
+const WAVE_HEIGHTS = [6, 12, 18, 10, 22, 14, 8, 20, 16, 24, 12, 18, 9, 21, 15, 11, 19, 13, 7, 17];
+
+function VoiceContent({ message }: { message: DecryptedMessage }) {
+    const { meta, failed } = useMediaMeta(message.file_id);
+    const audio = useRef<HTMLAudioElement>(null);
+    const [playing, setPlaying] = useState(false);
+    const [progress, setProgress] = useState(0);
+    const [elapsed, setElapsed] = useState(0);
+    const total = Number(message.duration || 0) / 1000;
+
+    if (failed) {
+        return (
+            <div className="voice-note failed">
+                <Icon name="volumeOff" size={18} />
+                <span>Голосовое сообщение недоступно</span>
+            </div>
+        );
+    }
+    if (!meta) return <div className="skeleton" style={{ width: 220, height: 46, borderRadius: 16, marginBottom: 4 }} />;
+
+    return (
+        <div className={`voice-note${playing ? " playing" : ""}`}>
+            <audio
+                ref={audio}
+                src={meta.url}
+                preload="metadata"
+                onPlay={() => setPlaying(true)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => {
+                    setPlaying(false);
+                    setProgress(0);
+                    setElapsed(0);
+                }}
+                onTimeUpdate={(e) => {
+                    const el = e.currentTarget;
+                    if (el.duration && Number.isFinite(el.duration)) {
+                        setProgress(el.currentTime / el.duration);
+                        setElapsed(el.currentTime);
+                    }
+                }}
+            />
+            <button
+                className="voice-play"
+                onClick={() => {
+                    const el = audio.current;
+                    if (!el) return;
+                    if (el.paused) void el.play().catch(() => undefined);
+                    else el.pause();
+                }}
+                aria-label={playing ? "Пауза" : "Воспроизвести"}
+            >
+                <Icon name={playing ? "pause" : "play"} size={16} />
+            </button>
+            <span className="voice-wave" aria-hidden>
+                {WAVE_HEIGHTS.map((height, index) => (
+                    <span
+                        key={index}
+                        style={{
+                            height,
+                            opacity: index / WAVE_HEIGHTS.length <= progress ? 1 : 0.35,
+                        }}
+                    />
+                ))}
+            </span>
+            <span className="voice-time">{formatDuration(elapsed || total)}</span>
+        </div>
+    );
+}
+
+function VideoNoteContent({ message }: { message: DecryptedMessage }) {
+    const { meta, failed } = useMediaMeta(message.file_id);
+    const video = useRef<HTMLVideoElement>(null);
+    const [muted, setMuted] = useState(true);
+
+    if (failed) {
+        return (
+            <div className="video-note failed">
+                <Icon name="video" size={20} />
+                <span>Видеосообщение недоступно</span>
+            </div>
+        );
+    }
+    if (!meta) return <div className="skeleton video-note" style={{ width: 220, height: 220 }} />;
+
+    return (
+        <div className="video-note-wrap">
+            <video
+                ref={video}
+                className="video-note"
+                src={meta.url}
+                autoPlay
+                loop
+                muted={muted}
+                playsInline
+                preload="metadata"
+                onClick={(e) => {
+                    e.stopPropagation();
+                    const el = video.current;
+                    if (!el) return;
+                    if (el.paused) void el.play().catch(() => undefined);
+                    else el.pause();
+                    setMuted((v) => !v);
+                }}
+            />
+            <span className="video-note-badge">
+                <Icon name={muted ? "volumeOff" : "volume"} size={13} />
+                {message.duration ? formatDuration(Number(message.duration) / 1000) : ""}
+            </span>
+        </div>
+    );
+}
 
 function FileContent({ message }: { message: DecryptedMessage }) {
     const [meta, setMeta] = useState<{ url: string; mime: string; size: number } | null>(null);
@@ -112,10 +248,18 @@ function ReplyPreview({ message, onClick }: { message: DecryptedMessage; onClick
             {target ? (
                 <>
                     <span className="msg-reply-author">
-                        {target.sender_id === useStore.getState().user?.id ? "Ты" : target.sender_username}
+                        {target.sender_id === useStore.getState().user?.id ? (
+                            "Ты"
+                        ) : (
+                            <UserName name={target.sender_username} styleId={target.sender_name_style} />
+                        )}
                     </span>
                     <span className="msg-reply-text">
-                        {target.text || (target.is_sticker ? "Стикер" : "Файл")}
+                        {target.kind === "voice"
+                            ? "Голосовое сообщение"
+                            : target.kind === "video_note"
+                              ? "Видеосообщение"
+                              : target.text || (target.is_sticker ? "Стикер" : "Файл")}
                     </span>
                 </>
             ) : (
@@ -172,7 +316,12 @@ export function MessageBubble({
             data-msg-id={message.id}
         >
             {showAuthor && !isOut && (
-                <div className="msg-author">{member?.display_name || message.sender_username}</div>
+                <div className="msg-author">
+                    <UserName
+                        name={member?.display_name || message.sender_username}
+                        styleId={member?.name_style || message.sender_name_style}
+                    />
+                </div>
             )}
             <div className="msg-line">
                 {showAvatar && !isOut && (
@@ -184,7 +333,7 @@ export function MessageBubble({
                     </span>
                 )}
                 <div
-                    className={`msg-bubble${isSticker ? " sticker" : ""}`}
+                    className={`msg-bubble${isSticker ? " sticker" : ""}${message.kind === "video_note" ? " video-note-bubble" : ""}`}
                     onDoubleClick={() => onReply(message)}
                     onContextMenu={(e) => {
                         e.preventDefault();
@@ -213,7 +362,13 @@ export function MessageBubble({
                         </div>
                     ) : null}
 
-                    {!isSticker && message.file_id && <FileContent message={message} />}
+                    {message.kind === "voice" && message.file_id ? (
+                        <VoiceContent message={message} />
+                    ) : message.kind === "video_note" && message.file_id ? (
+                        <VideoNoteContent message={message} />
+                    ) : !isSticker && message.file_id ? (
+                        <FileContent message={message} />
+                    ) : null}
 
                     {message.text && <div className="msg-text">{renderText(message.text)}</div>}
 

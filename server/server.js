@@ -96,7 +96,8 @@ db.exec(`
         id TEXT PRIMARY KEY, chat_id TEXT NOT NULL, sender_id TEXT NOT NULL,
         content_encrypted TEXT NOT NULL, iv TEXT NOT NULL, reply_to TEXT,
         created_at INTEGER NOT NULL, is_deleted INTEGER DEFAULT 0,
-        file_id TEXT, is_sticker INTEGER DEFAULT 0, is_pinned INTEGER DEFAULT 0
+        file_id TEXT, is_sticker INTEGER DEFAULT 0, is_pinned INTEGER DEFAULT 0,
+        kind TEXT DEFAULT 'text', duration INTEGER DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS files (
         id TEXT PRIMARY KEY, hash TEXT UNIQUE NOT NULL, file_path TEXT NOT NULL,
@@ -150,6 +151,7 @@ try {
     if (!userCols.some(c => c.name === "is_admin")) db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER DEFAULT 0");
     if (!userCols.some(c => c.name === "badge")) db.exec("ALTER TABLE users ADD COLUMN badge TEXT DEFAULT ''");
     if (!userCols.some(c => c.name === "avatar_url")) db.exec("ALTER TABLE users ADD COLUMN avatar_url TEXT DEFAULT ''");
+    if (!userCols.some(c => c.name === "name_style")) db.exec("ALTER TABLE users ADD COLUMN name_style TEXT DEFAULT ''");
 
     const chatsInfo = db.prepare("PRAGMA table_info(chats)").all();
     if (!chatsInfo.some(c => c.name === "type")) db.exec("ALTER TABLE chats ADD COLUMN type TEXT DEFAULT 'direct'");
@@ -172,6 +174,8 @@ try {
     if (!messagesInfo.some(c => c.name === "file_id")) db.exec("ALTER TABLE messages ADD COLUMN file_id TEXT");
     if (!messagesInfo.some(c => c.name === "is_sticker")) db.exec("ALTER TABLE messages ADD COLUMN is_sticker INTEGER DEFAULT 0");
     if (!messagesInfo.some(c => c.name === "is_pinned")) db.exec("ALTER TABLE messages ADD COLUMN is_pinned INTEGER DEFAULT 0");
+    if (!messagesInfo.some(c => c.name === "kind")) db.exec("ALTER TABLE messages ADD COLUMN kind TEXT DEFAULT 'text'");
+    if (!messagesInfo.some(c => c.name === "duration")) db.exec("ALTER TABLE messages ADD COLUMN duration INTEGER DEFAULT 0");
 
     const filesInfo = db.prepare("PRAGMA table_info(files)").all();
     if (!filesInfo.some(c => c.name === "owner_id")) db.exec("ALTER TABLE files ADD COLUMN owner_id TEXT DEFAULT ''");
@@ -349,7 +353,7 @@ app.use(express.static(path.join(__dirname, "public"), {
 }));
 
 function uuid() { return crypto.randomUUID(); }
-function getUserById(id) { return db.prepare("SELECT id, username, display_name, avatar_url, bio, created_at, last_seen, is_banned, is_admin, badge FROM users WHERE id = ?").get(id); }
+function getUserById(id) { return db.prepare("SELECT id, username, display_name, avatar_url, bio, created_at, last_seen, is_banned, is_admin, badge, name_style FROM users WHERE id = ?").get(id); }
 function getUserByUsername(u) { return db.prepare("SELECT * FROM users WHERE username = ?").get(u.toLowerCase()); }
 function cleanString(s, maxLen = 200) { return String(s == null ? "" : s).trim().slice(0, maxLen); }
 
@@ -507,11 +511,12 @@ app.post("/api/profile", auth, (req, res) => {
     const username = cleanString(req.body.username, 32);
     const displayName = cleanString(req.body.display_name, 50);
     const bio = cleanString(req.body.bio, 200);
+    const nameStyle = /^[a-z0-9_-]{0,24}$/i.test(String(req.body.name_style || "")) ? String(req.body.name_style || "") : "";
     if (!username) return res.status(400).json({ error: "missing_username" });
     const clean = username.toLowerCase().replace(/[^a-z0-9_]/g, "");
     if (clean.length < 3) return res.status(400).json({ error: "username_too_short" });
     if (db.prepare("SELECT id FROM users WHERE username = ? AND id != ?").get(clean, req.userId)) return res.status(400).json({ error: "username_taken" });
-    db.prepare("UPDATE users SET username = ?, display_name = ?, bio = ? WHERE id = ?").run(clean, displayName || clean, bio, req.userId);
+    db.prepare("UPDATE users SET username = ?, display_name = ?, bio = ?, name_style = ? WHERE id = ?").run(clean, displayName || clean, bio, nameStyle, req.userId);
     res.json({ user: getUserById(req.userId) });
 });
 
@@ -547,7 +552,7 @@ app.delete("/api/account", auth, rateLimitMiddleware("account_delete", 3, 360000
 app.get("/api/users/:username", auth, (req, res) => {
     const user = getUserByUsername(req.params.username);
     if (!user) return res.status(404).json({ error: "not_found" });
-    res.json({ id: user.id, username: user.username, display_name: user.display_name, last_seen: user.last_seen, badge: user.badge, avatar_url: user.avatar_url, bio: user.bio });
+    res.json({ id: user.id, username: user.username, display_name: user.display_name, last_seen: user.last_seen, badge: user.badge, avatar_url: user.avatar_url, bio: user.bio, name_style: user.name_style || "" });
 });
 
 // ============================================
@@ -558,7 +563,7 @@ app.get("/api/search", auth, (req, res) => {
     const type = req.query.type;
     if (!q) return res.json([]);
 
-    if (type === 'users') return res.json(db.prepare("SELECT id, username, display_name, avatar_url, bio FROM users WHERE username LIKE ? LIMIT 20").all(`%${q}%`));
+    if (type === 'users') return res.json(db.prepare("SELECT id, username, display_name, avatar_url, bio, name_style FROM users WHERE username LIKE ? LIMIT 20").all(`%${q}%`));
     if (type === 'chats') return res.json(db.prepare(`
         SELECT DISTINCT c.id, c.name, c.type, c.avatar_url, c.bio, c.username
         FROM chats c JOIN chat_members cm ON cm.chat_id = c.id
@@ -599,7 +604,7 @@ app.get("/api/chats", auth, (req, res) => {
     `).all(req.userId, req.userId);
     const enriched = chats.map(c => {
         if (c.type === 'direct') {
-            const other = db.prepare(`SELECT u.id, u.username, u.display_name, u.last_seen, u.badge, u.avatar_url FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ? AND cm.user_id != ? LIMIT 1`).get(c.id, req.userId);
+            const other = db.prepare(`SELECT u.id, u.username, u.display_name, u.last_seen, u.badge, u.avatar_url, u.name_style FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ? AND cm.user_id != ? LIMIT 1`).get(c.id, req.userId);
             return { ...c, other_user: other || null };
         }
         return c;
@@ -677,7 +682,7 @@ app.get("/api/ice", auth, (req, res) => {
 
 app.get("/api/chats/:id/members", auth, (req, res) => {
     if (!db.prepare("SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?").get(req.params.id, req.userId)) return res.status(403).json({ error: "not_member" });
-    const members = db.prepare(`SELECT u.id, u.username, u.display_name, u.avatar_url, u.badge, cm.role, cm.is_muted FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?`).all(req.params.id);
+    const members = db.prepare(`SELECT u.id, u.username, u.display_name, u.avatar_url, u.badge, u.name_style, cm.role, cm.is_muted FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?`).all(req.params.id);
     res.json(members);
 });
 
@@ -686,7 +691,7 @@ app.get("/api/chats/:id/info", auth, (req, res) => {
     if (!chat) return res.status(404).json({ error: "not_found" });
     const member = db.prepare("SELECT role, is_muted, is_pinned, is_blocked FROM chat_members WHERE chat_id = ? AND user_id = ?").get(chat.id, req.userId);
     if (!member) return res.status(403).json({ error: "not_member" });
-    const members = db.prepare(`SELECT u.id, u.username, u.display_name, u.avatar_url, u.badge, cm.role, cm.is_muted FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?`).all(chat.id);
+    const members = db.prepare(`SELECT u.id, u.username, u.display_name, u.avatar_url, u.badge, u.name_style, cm.role, cm.is_muted FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?`).all(chat.id);
     res.json({ ...chat, my_role: member.role, is_muted: member.is_muted, is_pinned: member.is_pinned, is_blocked: member.is_blocked, members });
 });
 
@@ -801,7 +806,7 @@ app.get("/api/messages/:chat_id", auth, (req, res) => {
     if (!db.prepare("SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?").get(req.params.chat_id, req.userId)) return res.status(403).json({ error: "not_member" });
     const limit = Math.min(500, Math.max(1, Number(req.query.limit) || 100));
     const before = Number(req.query.before) || 0;
-    const messages = db.prepare(`SELECT m.*, u.username as sender_username FROM messages m JOIN users u ON m.sender_id = u.id WHERE m.chat_id = ? AND m.is_deleted = 0 AND (? = 0 OR m.created_at < ?) ORDER BY m.created_at DESC LIMIT ?`).all(req.params.chat_id, before, before, limit);
+    const messages = db.prepare(`SELECT m.*, u.username as sender_username, u.name_style as sender_name_style FROM messages m JOIN users u ON m.sender_id = u.id WHERE m.chat_id = ? AND m.is_deleted = 0 AND (? = 0 OR m.created_at < ?) ORDER BY m.created_at DESC LIMIT ?`).all(req.params.chat_id, before, before, limit);
     messages.reverse();
     attachReactions(messages);
     const readers = db.prepare("SELECT user_id, last_read_at FROM chat_members WHERE chat_id = ?").all(req.params.chat_id);
@@ -811,7 +816,7 @@ app.get("/api/messages/:chat_id", auth, (req, res) => {
 app.get("/api/messages/:chat_id/search", auth, (req, res) => {
     if (!db.prepare("SELECT 1 FROM chat_members WHERE chat_id = ? AND user_id = ?").get(req.params.chat_id, req.userId)) return res.status(403).json({ error: "not_member" });
     const msgId = cleanString(req.query.q, 64);
-    const message = db.prepare("SELECT m.*, u.username as sender_username FROM messages m JOIN users u ON m.sender_id = u.id WHERE m.chat_id = ? AND m.id = ? AND m.is_deleted = 0").get(req.params.chat_id, msgId);
+    const message = db.prepare("SELECT m.*, u.username as sender_username, u.name_style as sender_name_style FROM messages m JOIN users u ON m.sender_id = u.id WHERE m.chat_id = ? AND m.id = ? AND m.is_deleted = 0").get(req.params.chat_id, msgId);
     if (!message) return res.json([]);
     attachReactions([message]);
     res.json([message]);
@@ -824,6 +829,8 @@ app.post("/api/messages", rateLimitMiddleware("message_send", 60, 60000), auth, 
     const replyTo = req.body.reply_to ? cleanString(req.body.reply_to, 64) : null;
     const fileId = req.body.file_id ? cleanString(req.body.file_id, 64) : null;
     const isSticker = req.body.is_sticker ? 1 : 0;
+    const kind = ["text", "voice", "video_note"].includes(req.body.kind) ? req.body.kind : "text";
+    const duration = Math.min(3600000, Math.max(0, Number(req.body.duration) || 0));
 
     if (contentEncrypted.length > 200000) return res.status(400).json({ error: "content_too_large" });
     if (iv.length > 64) return res.status(400).json({ error: "iv_too_large" });
@@ -838,10 +845,10 @@ app.post("/api/messages", rateLimitMiddleware("message_send", 60, 60000), auth, 
     if (member.is_muted) return res.status(403).json({ error: "muted" });
 
     const id = uuid(); const now = Date.now();
-    db.prepare(`INSERT INTO messages (id, chat_id, sender_id, content_encrypted, iv, reply_to, created_at, file_id, is_sticker) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, chatId, req.userId, contentEncrypted, iv, replyTo, now, fileId, isSticker);
+    db.prepare(`INSERT INTO messages (id, chat_id, sender_id, content_encrypted, iv, reply_to, created_at, file_id, is_sticker, kind, duration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, chatId, req.userId, contentEncrypted, iv, replyTo, now, fileId, isSticker, kind, duration);
     db.prepare("UPDATE chat_members SET last_read_at = ? WHERE chat_id = ? AND user_id = ?").run(now, chatId, req.userId);
     const sender = getUserById(req.userId);
-    const msg = { id, chat_id: chatId, sender_id: req.userId, sender_username: sender?.username || "", content_encrypted: contentEncrypted, iv, reply_to: replyTo, created_at: now, file_id: fileId, is_sticker: isSticker, reactions: [] };
+    const msg = { id, chat_id: chatId, sender_id: req.userId, sender_username: sender?.username || "", sender_name_style: sender?.name_style || "", content_encrypted: contentEncrypted, iv, reply_to: replyTo, created_at: now, file_id: fileId, is_sticker: isSticker, kind, duration, reactions: [] };
     res.json(msg);
     broadcast(chatId, { type: "message", message: msg });
     notifyMessage(chatId, msg, req.userId);
@@ -1037,7 +1044,7 @@ function notifyMessage(chatId, msg, senderId) {
     const chat = db.prepare("SELECT name, type FROM chats WHERE id = ?").get(chatId);
     const sender = getUserById(senderId);
     const title = chat?.type === 'direct' ? (sender?.display_name || sender?.username || "Flash") : (chat?.name || "Flash");
-    const body = msg.file_id ? "Файл" : msg.is_sticker ? "Стикер" : "Новое сообщение";
+    const body = msg.kind === "voice" ? "Голосовое сообщение" : msg.kind === "video_note" ? "Видеосообщение" : msg.file_id ? "Файл" : msg.is_sticker ? "Стикер" : "Новое сообщение";
     const members = db.prepare("SELECT user_id FROM chat_members WHERE chat_id = ?").all(chatId);
     for (const m of members) if (m.user_id !== senderId && !clients.get(m.user_id)?.size) sendPush(m.user_id, { title, body, chat_id: chatId, url: "/web.html?chat=" + chatId });
 }

@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:collection/collection.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
@@ -11,8 +13,11 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:video_player/video_player.dart';
 
 import '../core/theme.dart';
+import '../core/user_name_style.dart';
 import '../models/chat.dart';
 import '../models/message.dart';
 import '../models/sticker.dart';
@@ -52,6 +57,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _lastMessageCount = 0;
   bool _hasText = false;
   Message? _replyTo;
+  final AudioRecorder _recorder = AudioRecorder();
+  Timer? _recordTimer;
+  bool _recording = false;
+  int _recordSeconds = 0;
 
   Chat? get _chat {
     if (widget.chat != null) return widget.chat;
@@ -83,6 +92,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ..removeListener(_onTextChanged)
       ..dispose();
     _scrollController.dispose();
+    _recordTimer?.cancel();
+    _recorder.dispose();
     super.dispose();
   }
 
@@ -108,11 +119,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  Future<void> _sendFile(String path, String fileName) async {
+  Future<void> _sendFile(
+    String path,
+    String fileName, {
+    String kind = 'text',
+    int duration = 0,
+  }) async {
     final notifier = ref.read(chatMessagesProvider(widget.chatId).notifier);
     final caption = _textController.text;
     final reply = _replyTo;
-    _textController.clear();
+    if (kind == 'text') _textController.clear();
     setState(() => _replyTo = null);
     try {
       await notifier.sendFile(
@@ -120,10 +136,89 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         fileName: fileName,
         caption: caption,
         replyTo: reply,
+        kind: kind,
+        duration: duration,
       );
     } catch (error) {
       if (!mounted) return;
-      _textController.text = caption;
+      if (kind == 'text') _textController.text = caption;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.toString())));
+    }
+  }
+
+  Future<void> _toggleVoice() async {
+    if (_recording) {
+      await _stopVoice();
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Нет доступа к микрофону')),
+        );
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path =
+          '${dir.path}/voice-${DateTime.now().millisecondsSinceEpoch}.m4a';
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000),
+        path: path,
+      );
+      setState(() {
+        _recording = true;
+        _recordSeconds = 0;
+      });
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (!mounted) return;
+        setState(() => _recordSeconds += 1);
+        if (_recordSeconds >= 300) _stopVoice();
+      });
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Не удалось начать запись: $error')));
+    }
+  }
+
+  Future<void> _stopVoice() async {
+    final seconds = _recordSeconds;
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    String? path;
+    try {
+      path = await _recorder.stop();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _recording = false;
+      _recordSeconds = 0;
+    });
+    if (path == null) return;
+    if (seconds < 1) {
+      try {
+        await File(path).delete();
+      } catch (_) {}
+      return;
+    }
+    await _sendFile(path, File(path).uri.pathSegments.last,
+        kind: 'voice', duration: seconds * 1000);
+  }
+
+  Future<void> _recordVideoNote() async {
+    try {
+      final picked = await ImagePicker().pickVideo(
+        source: ImageSource.camera,
+        preferredCameraDevice: CameraDevice.front,
+        maxDuration: const Duration(seconds: 60),
+      );
+      if (picked == null) return;
+      await _sendFile(picked.path, picked.name, kind: 'video_note');
+    } catch (error) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(error.toString())));
     }
@@ -164,6 +259,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 color: const Color(0xFF22C55E),
                 onTap: () => Navigator.of(sheetContext).pop('video'),
               ),
+              _AttachAction(
+                icon: Icons.album_rounded,
+                label: 'Кружок',
+                color: const Color(0xFFFF9F1C),
+                onTap: () => Navigator.of(sheetContext).pop('note'),
+              ),
             ],
           ),
         ),
@@ -176,6 +277,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _pickImage(ImageSource.camera);
       case 'video':
         await _pickVideo();
+      case 'note':
+        await _recordVideoNote();
       case 'file':
         await _pickFile();
     }
@@ -570,8 +673,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            StyledUserName(
                               chat.title,
+                              styleId: chat.isDirect
+                                  ? chat.otherUser?.nameStyle
+                                  : null,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -679,6 +785,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onSend: _send,
               onAttach: _openAttachMenu,
               onStickers: _openStickers,
+              onVoice: _toggleVoice,
+              recording: _recording,
+              recordSeconds: _recordSeconds,
             ),
           ],
         ),
@@ -810,6 +919,7 @@ class _MessageBubble extends StatelessWidget {
     final hasFile = message.fileId != null;
     final showText = message.decryptionFailed || message.text.isNotEmpty;
     final isSticker = message.isSticker;
+    final isVideoNote = message.isVideoNote;
     final reactions = message.reactions;
 
     final content = Column(
@@ -821,8 +931,9 @@ class _MessageBubble extends StatelessWidget {
             onTap: onSenderTap,
             child: Padding(
               padding: const EdgeInsets.only(bottom: 3),
-              child: Text(
+              child: StyledUserName(
                 message.senderUsername,
+                styleId: message.senderNameStyle,
                 style: TextStyle(
                   color: scheme.secondary,
                   fontSize: 11,
@@ -833,7 +944,19 @@ class _MessageBubble extends StatelessWidget {
           ),
         if (replyTo != null) _ReplyPreview(replyTo: replyTo!, isMine: isMine),
         if (hasFile)
-          _AttachmentView(
+          if (message.isVoice)
+            _VoiceMessage(
+              fileId: message.fileId!,
+              durationMs: message.duration,
+              isMine: isMine,
+            )
+          else if (message.isVideoNote)
+            _VideoNoteView(
+              fileId: message.fileId!,
+              durationMs: message.duration,
+            )
+          else
+            _AttachmentView(
             fileId: message.fileId!,
             isSticker: isSticker,
             isMine: isMine,
@@ -904,7 +1027,7 @@ class _MessageBubble extends StatelessWidget {
           child: GestureDetector(
             onLongPress: onLongPress,
             onDoubleTap: onReply,
-            child: isSticker
+            child: isSticker || isVideoNote
                 ? Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: content,
@@ -914,7 +1037,9 @@ class _MessageBubble extends StatelessWidget {
                       maxWidth: MediaQuery.sizeOf(context).width * 0.78,
                     ),
                     margin: const EdgeInsets.symmetric(vertical: 3),
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+                    padding: isVideoNote
+                        ? EdgeInsets.zero
+                        : const EdgeInsets.fromLTRB(12, 8, 12, 6),
                     decoration: BoxDecoration(
                       color: isMine ? scheme.primary : FlashColors.surfaceHigh,
                       borderRadius: BorderRadius.only(
@@ -1029,6 +1154,326 @@ class _ReplyPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _VoiceMessage extends ConsumerStatefulWidget {
+  const _VoiceMessage({
+    required this.fileId,
+    required this.durationMs,
+    required this.isMine,
+  });
+
+  final String fileId;
+  final int durationMs;
+  final bool isMine;
+
+  @override
+  ConsumerState<_VoiceMessage> createState() => _VoiceMessageState();
+}
+
+class _VoiceMessageState extends ConsumerState<_VoiceMessage> {
+  final AudioPlayer _player = AudioPlayer();
+  bool _playing = false;
+  Duration _position = Duration.zero;
+  Duration _total = Duration.zero;
+  late final List<StreamSubscription<dynamic>> _subs;
+
+  @override
+  void initState() {
+    super.initState();
+    _total = Duration(milliseconds: widget.durationMs);
+    _subs = [
+      _player.onPositionChanged.listen((value) {
+        if (mounted) setState(() => _position = value);
+      }),
+      _player.onDurationChanged.listen((value) {
+        if (mounted && value > Duration.zero) setState(() => _total = value);
+      }),
+      _player.onPlayerComplete.listen((_) {
+        if (mounted) {
+          setState(() {
+            _playing = false;
+            _position = Duration.zero;
+          });
+        }
+      }),
+    ];
+  }
+
+  @override
+  void dispose() {
+    for (final sub in _subs) {
+      sub.cancel();
+    }
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    if (_playing) {
+      await _player.pause();
+      if (mounted) setState(() => _playing = false);
+      return;
+    }
+    final api = ref.read(apiClientProvider);
+    if (api == null) return;
+    try {
+      final bytes = await ref.read(_fileBytesProvider(widget.fileId).future);
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/voice_${widget.fileId}');
+      if (!await file.exists() || (await file.length()) != bytes.length) {
+        await file.writeAsBytes(bytes, flush: true);
+      }
+      await _player.play(DeviceFileSource(file.path));
+      if (mounted) setState(() => _playing = true);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Не удалось воспроизвести голосовое')),
+      );
+    }
+  }
+
+  String _format(Duration value) {
+    final seconds = value.inSeconds;
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final total = _total.inMilliseconds > 0
+        ? _total.inMilliseconds
+        : widget.durationMs;
+    final progress = total <= 0
+        ? 0.0
+        : (_position.inMilliseconds / total).clamp(0.0, 1.0);
+    final dim = widget.isMine ? Colors.white70 : FlashColors.textSecondary;
+    return SizedBox(
+      width: 220,
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(99),
+            onTap: _toggle,
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: widget.isMine ? Colors.white : accent,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                color: widget.isMine ? accent : Colors.white,
+                size: 22,
+              ),
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    minHeight: 4,
+                    backgroundColor: dim.withValues(alpha: 0.3),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      widget.isMine ? Colors.white : accent,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${_format(_position.inSeconds > 0 ? _position : _total)} · голосовое',
+                  style: TextStyle(fontSize: 10.5, color: dim),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VideoNoteView extends ConsumerWidget {
+  const _VideoNoteView({required this.fileId, required this.durationMs});
+
+  final String fileId;
+  final int durationMs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bytesAsync = ref.watch(_fileBytesProvider(fileId));
+    return bytesAsync.when(
+      loading: () => Container(
+        width: 220,
+        height: 220,
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(76),
+        ),
+        child: const Center(
+          child: SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+        ),
+      ),
+      error: (_, _) => Container(
+        width: 220,
+        height: 220,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: Colors.black26,
+          borderRadius: BorderRadius.circular(76),
+        ),
+        child: const Text('Видео недоступно'),
+      ),
+      data: (bytes) =>
+          _VideoNotePlayer(bytes: bytes, fileId: fileId, durationMs: durationMs),
+    );
+  }
+}
+
+class _VideoNotePlayer extends StatefulWidget {
+  const _VideoNotePlayer({
+    required this.bytes,
+    required this.fileId,
+    required this.durationMs,
+  });
+
+  final Uint8List bytes;
+  final String fileId;
+  final int durationMs;
+
+  @override
+  State<_VideoNotePlayer> createState() => _VideoNotePlayerState();
+}
+
+class _VideoNotePlayerState extends State<_VideoNotePlayer> {
+  VideoPlayerController? _controller;
+  bool _muted = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File('${dir.path}/note_${widget.fileId}.mp4');
+      if (!await file.exists()) {
+        await file.writeAsBytes(widget.bytes, flush: true);
+      }
+      final controller = VideoPlayerController.file(file);
+      await controller.initialize();
+      await controller.setLooping(true);
+      await controller.setVolume(0);
+      await controller.play();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+      setState(() => _controller = controller);
+    } catch (_) {
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return GestureDetector(
+      onTap: () {
+        final active = _controller;
+        if (active == null) return;
+        setState(() => _muted = !_muted);
+        active.setVolume(_muted ? 0 : 1);
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(76),
+        child: SizedBox(
+          width: 220,
+          height: 220,
+          child: controller == null
+              ? Container(
+                  color: Colors.black,
+                  child: const Center(
+                    child: SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: controller.value.size.width,
+                        height: controller.value.size.height,
+                        child: VideoPlayer(controller),
+                      ),
+                    ),
+                    Positioned(
+                      left: 12,
+                      bottom: 12,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black54,
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              _muted
+                                  ? Icons.volume_off_rounded
+                                  : Icons.volume_up_rounded,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                            if (widget.durationMs > 0) ...[
+                              const SizedBox(width: 4),
+                              Text(
+                                '${widget.durationMs ~/ 60000}:${((widget.durationMs ~/ 1000) % 60).toString().padLeft(2, '0')}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
@@ -1425,6 +1870,9 @@ class _Composer extends StatelessWidget {
     required this.onSend,
     required this.onAttach,
     required this.onStickers,
+    required this.onVoice,
+    required this.recording,
+    required this.recordSeconds,
   });
 
   final TextEditingController controller;
@@ -1438,6 +1886,9 @@ class _Composer extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onAttach;
   final VoidCallback onStickers;
+  final VoidCallback onVoice;
+  final bool recording;
+  final int recordSeconds;
 
   @override
   Widget build(BuildContext context) {
@@ -1506,6 +1957,46 @@ class _Composer extends StatelessWidget {
                 ),
               ),
             ),
+          if (recording)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: accent.withValues(alpha: 0.6)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 10,
+                      height: 10,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF3B3B),
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${(recordSeconds ~/ 60).toString().padLeft(2, '0')}:${(recordSeconds % 60).toString().padLeft(2, '0')}',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        'Запись голосового…',
+                        style: TextStyle(color: FlashColors.textSecondary),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onVoice,
+                      child: const Text('Отправить'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(8, 6, 10, 8),
             child: Row(
@@ -1514,8 +2005,15 @@ class _Composer extends StatelessWidget {
                 _FloatingButton(
                   icon: Icons.add_rounded,
                   tooltip: 'Прикрепить',
-                  enabled: enabled && !sending,
+                  enabled: enabled && !sending && !recording,
                   onTap: onAttach,
+                ),
+                const SizedBox(width: 6),
+                _FloatingButton(
+                  icon: recording ? Icons.stop_rounded : Icons.mic_rounded,
+                  tooltip: recording ? 'Отправить голосовое' : 'Голосовое',
+                  enabled: enabled && !sending,
+                  onTap: onVoice,
                 ),
                 const SizedBox(width: 6),
                 Expanded(

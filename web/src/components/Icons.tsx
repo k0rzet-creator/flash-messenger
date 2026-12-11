@@ -84,6 +84,19 @@ const P: Record<string, ReactNode> = {
             <path d="m23 9-6 6M17 9l6 6" />
         </>
     ),
+    volume: (
+        <>
+            <path d="M11 5 6 9H2v6h4l5 4V5z" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14" />
+        </>
+    ),
+    play: <path d="M6 4l14 8-14 8V4z" fill="currentColor" stroke="none" />,
+    pause: (
+        <>
+            <rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+            <rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor" stroke="none" />
+        </>
+    ),
     block: (
         <>
             <circle cx="12" cy="12" r="9" />

@@ -7,6 +7,7 @@ export interface User {
     avatar_url?: string | null;
     bio?: string | null;
     badge?: string | null;
+    name_style?: string | null;
     created_at?: number;
     last_seen?: number;
     is_admin?: number;
@@ -45,6 +46,7 @@ export interface Message {
     chat_id: string;
     sender_id: string;
     sender_username: string;
+    sender_name_style?: string | null;
     content_encrypted: string;
     iv: string;
     reply_to?: string | null;
@@ -52,6 +54,8 @@ export interface Message {
     file_id?: string | null;
     is_sticker?: number;
     is_pinned?: number;
+    kind?: string | null;
+    duration?: number | null;
     reactions?: Reaction[];
     edited?: number;
 }
@@ -89,6 +93,7 @@ export interface ChatMember {
     role: "admin" | "member";
     is_muted?: number;
     badge?: string | null;
+    name_style?: string | null;
 }
 
 export interface ChatInfo {

@@ -23,7 +23,7 @@ body {
    ============================================================ */
 .titlebar {
     height: 36px;
-    background: #0f0f12;
+    background: #0c0c10;
     display: flex;
     align-items: center;
     justify-content: space-between;

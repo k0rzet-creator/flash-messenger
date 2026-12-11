@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../core/user_name_style.dart';
 import '../state/app_controller.dart';
 import '../state/appearance_controller.dart';
 import '../state/presence.dart';
@@ -88,8 +89,9 @@ class SettingsScreen extends ConsumerWidget {
                             Row(
                               children: [
                                 Flexible(
-                                  child: Text(
+                                  child: StyledUserName(
                                     user?.label ?? 'Не выполнен вход',
+                                    styleId: user?.nameStyle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(

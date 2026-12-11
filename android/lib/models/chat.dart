@@ -8,6 +8,7 @@ class ChatUser {
     required this.lastSeen,
     this.avatarUrl,
     this.badge,
+    this.nameStyle,
   });
 
   final String id;
@@ -16,6 +17,7 @@ class ChatUser {
   final int lastSeen;
   final String? avatarUrl;
   final String? badge;
+  final String? nameStyle;
 
   String get label => displayName.trim().isNotEmpty ? displayName : username;
 
@@ -29,6 +31,7 @@ class ChatUser {
       lastSeen: asInt(json['last_seen']),
       avatarUrl: asStringOrNull(json['avatar_url']),
       badge: asStringOrNull(json['badge']),
+      nameStyle: asStringOrNull(json['name_style']),
     );
   }
 }

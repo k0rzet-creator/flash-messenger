@@ -1,10 +1,12 @@
 import 'dart:async';
 
 import 'package:collection/collection.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/errors.dart';
 import '../core/json_utils.dart';
+import '../core/notifications.dart';
 import '../models/chat.dart';
 import '../services/socket_service.dart';
 import 'app_controller.dart';
@@ -179,6 +181,29 @@ class ChatsController extends AsyncNotifier<List<Chat>> {
     final unread = senderId.isNotEmpty && senderId != me
         ? chat.unread + 1
         : chat.unread;
+
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (senderId.isNotEmpty &&
+        senderId != me &&
+        !chat.isMuted &&
+        lifecycle != AppLifecycleState.resumed) {
+      final kind = asString(message['kind'], 'text');
+      final body = kind == 'voice'
+          ? 'Голосовое сообщение'
+          : kind == 'video_note'
+          ? 'Видеосообщение'
+          : asInt(message['is_sticker']) == 1
+          ? 'Стикер'
+          : message['file_id'] != null
+          ? 'Файл'
+          : 'Новое сообщение';
+      NotificationService.showMessage(
+        title: chat.title,
+        body: body,
+        id: (createdAt > 0 ? createdAt : DateTime.now().millisecondsSinceEpoch)
+            .remainder(100000),
+      );
+    }
 
     _updateChat(
       chatId,

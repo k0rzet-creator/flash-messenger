@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/errors.dart';
 import '../core/theme.dart';
+import '../core/user_name_style.dart';
 import '../state/app_controller.dart';
 import '../widgets/error_box.dart';
 import '../widgets/user_avatar.dart';
@@ -26,6 +27,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   bool _busy = false;
   String? _error;
   String? _avatarPath;
+  String _nameStyle = '';
 
   @override
   void initState() {
@@ -34,6 +36,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     _username.text = user?.username ?? '';
     _displayName.text = user?.displayName ?? '';
     _bio.text = user?.bio ?? '';
+    _nameStyle = user?.nameStyle ?? '';
   }
 
   @override
@@ -83,6 +86,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         username: username,
         displayName: _displayName.text.trim(),
         bio: _bio.text.trim(),
+        nameStyle: _nameStyle,
       );
       if (_avatarPath != null) {
         final avatarUrl = await api.uploadAvatar(_avatarPath!);
@@ -224,6 +228,46 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
               labelText: 'О себе',
               alignLabelWithHint: true,
             ),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Стиль имени',
+            style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+          ),
+          const SizedBox(height: 2),
+          const Text(
+            'Его увидят все в чатах и профиле',
+            style: TextStyle(color: FlashColors.textSecondary, fontSize: 11.5),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilterChip(
+                label: const Text('Обычный'),
+                selected: _nameStyle.isEmpty,
+                onSelected: _busy
+                    ? null
+                    : (_) => setState(() => _nameStyle = ''),
+              ),
+              ...userNameStyles.map(
+                (style) => FilterChip(
+                  label: StyledUserName(
+                    style.label,
+                    styleId: style.id,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                  selected: _nameStyle == style.id,
+                  onSelected: _busy
+                      ? null
+                      : (_) => setState(() => _nameStyle = style.id),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 8),
           if (_error != null) ErrorBox(message: _error!),

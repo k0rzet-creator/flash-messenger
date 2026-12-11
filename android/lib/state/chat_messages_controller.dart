@@ -98,6 +98,8 @@ class ChatMessagesController extends AsyncNotifier<ChatMessagesState> {
     required String fileName,
     String caption = '',
     Message? replyTo,
+    String kind = 'text',
+    int duration = 0,
   }) async {
     final value = state.value;
     final key = _key;
@@ -119,6 +121,8 @@ class ChatMessagesController extends AsyncNotifier<ChatMessagesState> {
         iv: encrypted.iv,
         fileId: fileId,
         replyTo: replyTo?.id,
+        kind: kind,
+        duration: duration,
       );
       _append(raw.copyWith(text: body));
     } finally {

@@ -34,6 +34,9 @@ class Message {
     required this.contentEncrypted,
     required this.iv,
     required this.createdAt,
+    this.senderNameStyle,
+    this.kind = 'text',
+    this.duration = 0,
     this.text = '',
     this.fileId,
     this.fileName,
@@ -53,6 +56,9 @@ class Message {
   final String contentEncrypted;
   final String iv;
   final int createdAt;
+  final String? senderNameStyle;
+  final String kind;
+  final int duration;
   final String text;
   final String? fileId;
   final String? fileName;
@@ -63,6 +69,8 @@ class Message {
   bool get hasFile => fileId != null;
   bool get isImageAttachment => fileMime?.startsWith('image/') == true;
   bool get isVideoAttachment => fileMime?.startsWith('video/') == true;
+  bool get isVoice => kind == 'voice';
+  bool get isVideoNote => kind == 'video_note';
   bool get isMediaAttachment =>
       !isSticker && (isImageAttachment || isVideoAttachment);
   bool get canEdit => !isSticker && fileId == null;
@@ -84,6 +92,9 @@ class Message {
       contentEncrypted: contentEncrypted,
       iv: iv,
       createdAt: createdAt,
+      senderNameStyle: senderNameStyle,
+      kind: kind,
+      duration: duration,
       text: text ?? this.text,
       fileId: fileId,
       fileName: fileName,
@@ -107,6 +118,9 @@ class Message {
       contentEncrypted: asString(json['content_encrypted']),
       iv: asString(json['iv']),
       createdAt: asInt(json['created_at']),
+      senderNameStyle: asStringOrNull(json['sender_name_style']),
+      kind: asString(json['kind'], 'text'),
+      duration: asInt(json['duration']),
       fileId: asStringOrNull(json['file_id']),
       fileName: asStringOrNull(json['file_name']),
       fileMime: asStringOrNull(json['file_mime']),

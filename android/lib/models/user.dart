@@ -10,6 +10,7 @@ class AppUser {
     required this.isAdmin,
     this.avatarUrl,
     this.badge,
+    this.nameStyle,
   });
 
   final String id;
@@ -20,6 +21,7 @@ class AppUser {
   final bool isAdmin;
   final String? avatarUrl;
   final String? badge;
+  final String? nameStyle;
 
   String get label => displayName.trim().isNotEmpty ? displayName : username;
 
@@ -28,6 +30,7 @@ class AppUser {
     String? displayName,
     String? bio,
     String? avatarUrl,
+    String? nameStyle,
   }) {
     return AppUser(
       id: id,
@@ -38,6 +41,7 @@ class AppUser {
       isAdmin: isAdmin,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       badge: badge,
+      nameStyle: nameStyle ?? this.nameStyle,
     );
   }
 
@@ -53,6 +57,7 @@ class AppUser {
       isAdmin: asBool(json['is_admin']),
       avatarUrl: asStringOrNull(json['avatar_url']),
       badge: asStringOrNull(json['badge']),
+      nameStyle: asStringOrNull(json['name_style']),
     );
   }
 
@@ -65,5 +70,6 @@ class AppUser {
     'is_admin': isAdmin,
     'avatar_url': avatarUrl,
     'badge': badge,
+    'name_style': nameStyle,
   };
 }

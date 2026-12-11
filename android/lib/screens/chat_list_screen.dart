@@ -5,6 +5,7 @@ import 'package:shimmer/shimmer.dart';
 
 import '../core/errors.dart';
 import '../core/theme.dart';
+import '../core/user_name_style.dart';
 import '../models/chat.dart';
 import '../state/app_controller.dart';
 import '../state/chats_controller.dart';
@@ -291,8 +292,11 @@ class _ChatTile extends ConsumerWidget {
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
+                          child: StyledUserName(
                             chat.title,
+                            styleId: chat.isDirect
+                                ? chat.otherUser?.nameStyle
+                                : null,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(

@@ -197,10 +197,16 @@ class ApiClient {
     required String username,
     required String displayName,
     required String bio,
+    String nameStyle = '',
   }) => _guard(() async {
     final response = await _dio.post(
       '/api/profile',
-      data: {'username': username, 'display_name': displayName, 'bio': bio},
+      data: {
+        'username': username,
+        'display_name': displayName,
+        'bio': bio,
+        'name_style': nameStyle,
+      },
     );
     final data = response.data;
     if (data is Map && data['user'] is Map) {
@@ -278,12 +284,16 @@ class ApiClient {
     String? fileId,
     bool isSticker = false,
     String? replyTo,
+    String kind = 'text',
+    int duration = 0,
   }) => _guard(() async {
     final data = <String, dynamic>{
       'chat_id': chatId,
       'content_encrypted': contentEncrypted,
       'iv': iv,
       'is_sticker': isSticker ? 1 : 0,
+      'kind': kind,
+      'duration': duration,
     };
     if (fileId != null) data['file_id'] = fileId;
     if (replyTo != null) data['reply_to'] = replyTo;
