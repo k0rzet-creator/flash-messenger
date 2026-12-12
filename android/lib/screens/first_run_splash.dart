@@ -95,7 +95,7 @@ class _FirstRunSplashState extends State<FirstRunSplash>
                   gradient: RadialGradient(
                     center: Alignment(0, -0.3),
                     radius: 1.1,
-                    colors: [Color(0xFF20122B), Color(0xFF08080A)],
+                    colors: [Color(0xFF141416), Color(0xFF070708)],
                   ),
                 ),
                 child: Center(
@@ -112,56 +112,38 @@ class _FirstRunSplashState extends State<FirstRunSplash>
                               width: 120,
                               height: 120,
                               decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(44),
-                                color: Colors.white.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(42),
+                                color: Colors.white.withValues(alpha: 0.03),
                                 border: Border.all(
-                                  color: Colors.white.withValues(alpha: 0.14),
+                                  color: Colors.white.withValues(alpha: 0.1),
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(
-                                      0xFFFF2D6F,
-                                    ).withValues(alpha: 0.25 + t * 0.25),
-                                    blurRadius: 60,
-                                    spreadRadius: 6,
-                                  ),
-                                ],
                               ),
                               child: const Icon(
                                 Icons.bolt_rounded,
-                                size: 64,
-                                color: Color(0xFFFF2D6F),
+                                size: 58,
+                                color: Colors.white,
                               ),
                             ),
                           );
                         },
                       ),
                       const SizedBox(height: 26),
-                      ShaderMask(
-                        shaderCallback: (bounds) => const LinearGradient(
-                          colors: [
-                            Color(0xFFFFD34D),
-                            Color(0xFFFF2D6F),
-                            Color(0xFF8B5CF6),
-                          ],
-                        ).createShader(bounds),
-                        child: const Text(
-                          'Flash',
-                          style: TextStyle(
-                            fontSize: 46,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: -1.5,
-                            color: Colors.white,
-                          ),
+                      const Text(
+                        'Flash',
+                        style: TextStyle(
+                          fontSize: 42,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -1.2,
+                          color: Color(0xF0FFFFFF),
                         ),
                       ),
                       const SizedBox(height: 6),
                       const Text(
                         'МГНОВЕННЫЕ СООБЩЕНИЯ',
                         style: TextStyle(
-                          fontSize: 11,
+                          fontSize: 10,
                           letterSpacing: 3,
-                          color: Colors.white54,
+                          color: Colors.white38,
                         ),
                       ),
                       const SizedBox(height: 28),
@@ -221,7 +203,7 @@ class _SplashDotsState extends State<_SplashDots>
               transform: Matrix4.translationValues(0, -lift * 6, 0),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFFFF2D6F).withValues(alpha: 0.5 + lift * 0.5),
+                color: Colors.white.withValues(alpha: 0.25 + lift * 0.45),
               ),
             );
           }),

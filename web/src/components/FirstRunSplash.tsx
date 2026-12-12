@@ -48,19 +48,11 @@ export function FirstRunSplash() {
         <div className={`first-splash${leaving ? " leaving" : ""}`} onClick={finish}>
             <div className="first-splash-glow" />
             <div className="first-splash-bolt">
-                <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden>
-                    <defs>
-                        <linearGradient id="splash-grad" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0" stopColor="#ffd34d" />
-                            <stop offset="0.5" stopColor="#ff2d6f" />
-                            <stop offset="1" stopColor="#8b5cf6" />
-                        </linearGradient>
-                    </defs>
+                <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden fill="none">
                     <path
-                        d="M36 4 12 36h14l-4 24 26-34H34z"
-                        fill="url(#splash-grad)"
-                        stroke="url(#splash-grad)"
-                        strokeWidth="2"
+                        d="M36 4 14 35h13l-3 25 24-32H35z"
+                        stroke="rgba(255,255,255,0.92)"
+                        strokeWidth="3"
                         strokeLinejoin="round"
                     />
                 </svg>
