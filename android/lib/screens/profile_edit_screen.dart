@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../core/custom_status.dart';
 import '../core/errors.dart';
 import '../core/theme.dart';
 import '../core/user_name_style.dart';
@@ -24,6 +25,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   final _username = TextEditingController();
   final _displayName = TextEditingController();
   final _bio = TextEditingController();
+  final _status = TextEditingController();
   bool _busy = false;
   String? _error;
   String? _avatarPath;
@@ -37,6 +39,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     _displayName.text = user?.displayName ?? '';
     _bio.text = user?.bio ?? '';
     _nameStyle = user?.nameStyle ?? '';
+    CustomStatus.load().then((value) {
+      if (mounted) _status.text = value;
+    });
   }
 
   @override
@@ -44,6 +49,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     _username.dispose();
     _displayName.dispose();
     _bio.dispose();
+    _status.dispose();
     super.dispose();
   }
 
@@ -88,6 +94,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         bio: _bio.text.trim(),
         nameStyle: _nameStyle,
       );
+      await CustomStatus.save(_status.text);
       if (_avatarPath != null) {
         final avatarUrl = await api.uploadAvatar(_avatarPath!);
         user = user.copyWith(avatarUrl: avatarUrl);
@@ -228,6 +235,36 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
               labelText: 'О себе',
               alignLabelWithHint: true,
             ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _status,
+            enabled: !_busy,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: 'Статус',
+              hintText: 'В сети',
+              prefixIcon: Icon(Icons.bolt_rounded),
+              helperText: 'Виден только на вашем экране',
+            ),
+          ),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: statusPresets
+                .map(
+                  (preset) => ActionChip(
+                    label: Text(preset),
+                    onPressed: _busy
+                        ? null
+                        : () => setState(() {
+                            _status.text = preset;
+                          }),
+                  ),
+                )
+                .toList(),
           ),
           const SizedBox(height: 8),
           const Text(

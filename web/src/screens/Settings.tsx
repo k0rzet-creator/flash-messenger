@@ -5,6 +5,7 @@ import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, Modal } from "../components/ui";
 import { UserName } from "../components/UserName";
 import { NAME_STYLES, nameStylePreview } from "../lib/nameStyles";
+import { getCustomStatus, setCustomStatus, STATUS_PRESETS } from "../lib/customStatus";
 import { api } from "../lib/api";
 import { translateError } from "../lib/errors";
 import { disablePush, enablePush, pushPermission, pushSupported } from "../lib/push";
@@ -80,6 +81,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const [displayName, setDisplayName] = useState(user?.display_name || "");
     const [bio, setBio] = useState(user?.bio || "");
     const [nameStyle, setNameStyle] = useState(user?.name_style || "");
+    const [customStatus, setCustomStatusValue] = useState(getCustomStatus);
     const [status, setStatus] = useState("");
     const [statusError, setStatusError] = useState(false);
     const [pushOn, setPushOn] = useState(pushPermission() === "granted");
@@ -182,6 +184,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                                 <UserName name={user?.display_name || user?.username} styleId={user?.name_style} />
                             </div>
                             <div className="username">@{user?.username}</div>
+                            <div className="user-status">{customStatus || "В сети"}</div>
                         </div>
                     </div>
 
@@ -196,6 +199,35 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     <div className="field">
                         <label>О себе</label>
                         <textarea className="textarea" rows={2} value={bio} onChange={(e) => setBio(e.target.value)} />
+                    </div>
+                    <div className="field">
+                        <label>Статус</label>
+                        <input
+                            className="input"
+                            maxLength={40}
+                            placeholder="В сети"
+                            value={customStatus}
+                            onChange={(e) => {
+                                setCustomStatusValue(e.target.value);
+                                setCustomStatus(e.target.value);
+                            }}
+                        />
+                        <div className="status-presets">
+                            {STATUS_PRESETS.map((preset) => (
+                                <button
+                                    key={preset}
+                                    type="button"
+                                    className="name-style-chip"
+                                    onClick={() => {
+                                        setCustomStatusValue(preset);
+                                        setCustomStatus(preset);
+                                    }}
+                                >
+                                    {preset}
+                                </button>
+                            ))}
+                        </div>
+                        <span className="form-hint">Виден только на вашем экране</span>
                     </div>
                     <div className="field">
                         <label>Стиль имени</label>

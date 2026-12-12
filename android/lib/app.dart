@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'core/theme.dart';
 import 'router.dart';
 import 'screens/call_overlay.dart';
+import 'screens/first_run_splash.dart';
 import 'state/appearance_controller.dart';
 
 class FlashApp extends ConsumerWidget {
@@ -28,12 +29,13 @@ class FlashApp extends ConsumerWidget {
         final content = CallOverlayHost(
           child: child ?? const SizedBox.shrink(),
         );
-        if ((textScale - 1).abs() < 0.01) return content;
+        final splash = FirstRunSplash(child: content);
+        if ((textScale - 1).abs() < 0.01) return splash;
         return MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: content,
+          child: splash,
         );
       },
     );

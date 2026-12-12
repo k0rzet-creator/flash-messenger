@@ -13,7 +13,7 @@ No ads. No tracking. Just you and your contacts.
 [![Node.js](https://img.shields.io/badge/Node.js-20+-ff2d6f?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/Electron-32+-ff2d6f?style=for-the-badge&logo=electron&logoColor=white)](https://electronjs.org)
 [![Flutter](https://img.shields.io/badge/Flutter-3.0+-ff2d6f?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Version](https://img.shields.io/badge/Version-2.0.0--beta-ff2d6f?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/Version-0.8.0-ff2d6f?style=for-the-badge)](../../releases)
 
 </div>
 
@@ -74,6 +74,31 @@ There are no corporations reading your messages. No algorithms tracking your int
 - **Files & Media Gallery**
 - **Group Chats & Channels**
 - **Read receipts & replies**
+
+</td>
+</tr>
+<tr>
+<td width="50%">
+
+### Communication
+- **Voice messages** with waveform playback
+- **Squircle video notes** (rounded-square, not circles)
+- **Typing indicator** with live dots
+- **"Saved messages"** chat for links, files and notes
+- **Name styles** — gradient names visible to everyone
+- **Custom status** (local-only)
+- **Custom wallpapers** on Android
+
+</td>
+<td width="50%">
+
+### Personality
+- 12 gradient name styles
+- Accent colors and themes
+- Animated first-launch splash
+- Small easter eggs
+- Native notifications on Android, Windows and Web
+- In-chat media viewer
 
 </td>
 </tr>
@@ -188,7 +213,14 @@ Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../r
 - [x] Files, Media & Gallery Viewer
 - [x] Group chats and channels (roles, permissions, invites)
 - [x] Voice calls (WebRTC)
-- [ ] Android client (Flutter) — *In development*
+- [x] Android client (Flutter)
+- [x] Voice messages
+- [x] Video notes (squircle)
+- [x] Typing indicator
+- [x] Saved messages chat
+- [x] Name styles and custom status
+- [x] Custom Android wallpapers
+- [x] Animated first-launch splash
 - [ ] Video calls (WebRTC)
 - [ ] Linux / macOS clients
 - [ ] E2EE (Signal Protocol)

@@ -201,12 +201,22 @@ class _Header extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Text(
-                      'Flash',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
+                    GestureDetector(
+                      onLongPress: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('⚡ Пасхалка: ты быстрее молнии!'),
+                            duration: Duration(seconds: 2),
+                          ),
+                        );
+                      },
+                      child: const Text(
+                        'Flash',
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.4,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 8),

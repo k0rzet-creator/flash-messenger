@@ -98,17 +98,24 @@ export function ChatPane() {
     }
 
     const isDirect = chat.type === "direct";
-    const title = isDirect ? chat.other_user?.display_name || chat.other_user?.username || "Чат" : chat.name || "Чат";
+    const isSaved = chat.type === "saved";
+    const title = isSaved
+        ? "Избранное"
+        : isDirect
+          ? chat.other_user?.display_name || chat.other_user?.username || "Чат"
+          : chat.name || "Чат";
     const isOnline = isDirect && !!chat.other_user && !!online[chat.other_user.id];
-    const status = isDirect
-        ? isOnline
-            ? "в сети"
-            : chat.other_user?.last_seen
-              ? formatLastSeen(chat.other_user.last_seen)
-              : "не в сети"
-        : chat.type === "channel"
-          ? "Канал"
-          : `${chatInfo?.members.length || 0} ${plural(chatInfo?.members.length || 0, "участник", "участника", "участников")}`;
+    const status = isSaved
+        ? "сохранённые сообщения"
+        : isDirect
+          ? isOnline
+              ? "в сети"
+              : chat.other_user?.last_seen
+                ? formatLastSeen(chat.other_user.last_seen)
+                : "не в сети"
+          : chat.type === "channel"
+            ? "Канал"
+            : `${chatInfo?.members.length || 0} ${plural(chatInfo?.members.length || 0, "участник", "участника", "участников")}`;
 
     const pinned = [...messages].reverse().find((m) => m.is_pinned);
 
@@ -255,6 +262,7 @@ export function ChatPane() {
                 <button
                     className="chat-header-info"
                     onClick={() => {
+                        if (isSaved) return;
                         if (isDirect) {
                             if (chat.other_user) openProfile(chat.other_user);
                         } else setInfoOpen(true);
@@ -415,7 +423,18 @@ export function ChatPane() {
             )}
 
             <div className={`typing-line${typingUser ? " on" : ""}`}>
-                {typingUser ? `@${typingUser} печатает…` : ""}
+                {typingUser ? (
+                    <>
+                        <span>@{typingUser} печатает</span>
+                        <span className="typing-dots" aria-hidden>
+                            <span />
+                            <span />
+                            <span />
+                        </span>
+                    </>
+                ) : (
+                    ""
+                )}
             </div>
 
             <Composer chat={chat} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />

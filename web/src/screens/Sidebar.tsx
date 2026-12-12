@@ -4,6 +4,7 @@ import { useUi } from "../uiStore";
 import type { Chat, User } from "../types";
 import { BrandLogo, Icon } from "../components/Icons";
 import { UserName } from "../components/UserName";
+import { useCustomStatus } from "../lib/customStatus";
 import {
     Avatar,
     ChatSkeleton,
@@ -43,6 +44,7 @@ function chatTitle(chat: Chat): string {
 
 export function Sidebar() {
     const chats = useStore((s) => s.chats);
+    const customStatus = useCustomStatus();
     const chatsLoading = useStore((s) => s.chatsLoading);
     const activeChatId = useStore((s) => s.activeChatId);
     const online = useStore((s) => s.online);
@@ -354,7 +356,7 @@ export function Sidebar() {
                         <span className="user-mini-name">
                             <UserName name={user?.display_name || user?.username} styleId={user?.name_style} />
                         </span>
-                        <span className="user-mini-username">@{user?.username}</span>
+                        <span className="user-mini-username">{customStatus || `@${user?.username}`}</span>
                     </span>
                 </button>
                 <span className="spacer" />

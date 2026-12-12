@@ -587,8 +587,21 @@ app.get("/api/search", auth, (req, res) => {
 // ============================================
 // ЧАТЫ
 // ============================================
-app.get("/api/chats/invite-info", (req, res) => {
-    const code = req.query.code;
+function ensureSavedChat(userId) {
+    const existing = db.prepare(`
+        SELECT c.id FROM chats c JOIN chat_members m ON m.chat_id = c.id
+        WHERE c.type = 'saved' AND m.user_id = ? LIMIT 1
+    `).get(userId);
+    if (existing) return existing.id;
+    const chatId = uuid(); const now = Date.now();
+    db.transaction(() => {
+        db.prepare("INSERT INTO chats (id, name, type, created_by, created_at, chat_key) VALUES (?, 'Избранное', 'saved', ?, ?, ?)").run(chatId, userId, now, generateChatKey());
+        db.prepare("INSERT INTO chat_members (chat_id, user_id, joined_at, role, is_pinned) VALUES (?, ?, ?, 'admin', 1)").run(chatId, userId, now);
+    })();
+    return chatId;
+}
+
+app.get("/api/chats/invite-info", (req, res) => {    const code = req.query.code;
     if (!code) return res.status(400).json({ error: "no_code" });
     const chat = db.prepare("SELECT name, username, bio, avatar_url FROM chats WHERE invite_code = ?").get(code);
     if (!chat) return res.status(404).json({ error: "not_found" });
@@ -596,6 +609,7 @@ app.get("/api/chats/invite-info", (req, res) => {
 });
 
 app.get("/api/chats", auth, (req, res) => {
+    ensureSavedChat(req.userId);
     const chats = db.prepare(`
         SELECT c.id, c.name, c.type, c.avatar_url, c.bio, c.created_at, m.last_read_at, m.is_pinned, m.is_blocked, m.role, m.is_muted,
             (SELECT COUNT(*) FROM messages msg WHERE msg.chat_id = c.id AND msg.created_at > m.last_read_at AND msg.sender_id != ?) as unread

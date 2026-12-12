@@ -72,8 +72,10 @@ class Chat {
   final int? lastActivityAt;
 
   bool get isDirect => type == 'direct';
+  bool get isSaved => type == 'saved';
 
   String get title {
+    if (isSaved) return 'Избранное';
     if (isDirect) return otherUser?.label ?? 'Чат';
     final value = name?.trim();
     if (value != null && value.isNotEmpty) return value;
@@ -84,6 +86,7 @@ class Chat {
 
   String get typeLabel => switch (type) {
     'direct' => 'Личный чат',
+    'saved' => 'Сохранённые сообщения',
     'channel' => 'Канал',
     _ => 'Группа',
   };

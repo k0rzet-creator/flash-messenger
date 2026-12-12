@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../core/custom_status.dart';
 import '../core/user_name_style.dart';
 import '../state/app_controller.dart';
 import '../state/appearance_controller.dart';
@@ -127,12 +128,18 @@ class SettingsScreen extends ConsumerWidget {
                             ),
                             if (user != null) ...[
                               const SizedBox(height: 4),
-                              Text(
-                                '@${user.username}',
-                                style: const TextStyle(
-                                  color: FlashColors.textSecondary,
-                                  fontSize: 13,
-                                ),
+                              FutureBuilder<String>(
+                                future: CustomStatus.load(),
+                                builder: (context, snapshot) {
+                                  final status = snapshot.data ?? '';
+                                  return Text(
+                                    status.isNotEmpty ? status : '@${user.username}',
+                                    style: const TextStyle(
+                                      color: FlashColors.textSecondary,
+                                      fontSize: 13,
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                             if (user?.bio.isNotEmpty == true) ...[

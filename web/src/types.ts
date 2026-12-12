@@ -1,4 +1,4 @@
-export type ChatType = "direct" | "group" | "channel";
+export type ChatType = "direct" | "group" | "channel" | "saved";
 
 export interface User {
     id: string;

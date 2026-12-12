@@ -27,6 +27,10 @@ import '../state/call_controller.dart';
 import '../state/chat_messages_controller.dart';
 import '../state/chats_controller.dart';
 import '../state/presence.dart';
+import '../state/realtime_events.dart';
+import '../state/realtime_sender.dart';
+import '../services/socket_service.dart';
+import '../core/json_utils.dart';
 import '../widgets/user_avatar.dart';
 import 'media_viewer_screen.dart';
 
@@ -57,6 +61,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   int _lastMessageCount = 0;
   bool _hasText = false;
   Message? _replyTo;
+  String? _typingName;
+  Timer? _typingClear;
+  DateTime _lastTypingSent = DateTime.fromMillisecondsSinceEpoch(0);
+  StreamSubscription<SocketEvent>? _typingSub;
   final AudioRecorder _recorder = AudioRecorder();
   Timer? _recordTimer;
   bool _recording = false;
@@ -72,6 +80,20 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void initState() {
     super.initState();
     _textController.addListener(_onTextChanged);
+    _typingSub = ref.read(realtimeEventBusProvider).stream.listen((event) {
+      if (event.type != 'typing') return;
+      if (asString(event.data['chat_id']) != widget.chatId) return;
+      final name = asString(event.data['username']);
+      if (name.isEmpty) return;
+      final me = ref.read(appControllerProvider).value?.user?.username;
+      if (name == me) return;
+      if (!mounted) return;
+      setState(() => _typingName = name);
+      _typingClear?.cancel();
+      _typingClear = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _typingName = null);
+      });
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final chat =
@@ -92,6 +114,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ..removeListener(_onTextChanged)
       ..dispose();
     _scrollController.dispose();
+    _typingSub?.cancel();
+    _typingClear?.cancel();
     _recordTimer?.cancel();
     _recorder.dispose();
     super.dispose();
@@ -100,6 +124,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   void _onTextChanged() {
     final hasText = _textController.text.trim().isNotEmpty;
     if (hasText != _hasText) setState(() => _hasText = hasText);
+    if (!hasText) return;
+    final now = DateTime.now();
+    if (now.difference(_lastTypingSent).inMilliseconds > 1500) {
+      _lastTypingSent = now;
+      ref
+          .read(realtimeSenderProvider)
+          ?.send({'type': 'typing', 'chat_id': widget.chatId});
+    }
   }
 
   Future<void> _send() async {
@@ -686,11 +718,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               ),
                             ),
                             Text(
-                              chat.isDirect
+                              _typingName != null
+                                  ? 'печатает…'
+                                  : chat.isDirect
                                   ? (online ? 'в сети' : 'не в сети')
                                   : chat.typeLabel,
                               style: TextStyle(
-                                color: online
+                                color: _typingName != null || online
                                     ? FlashColors.green
                                     : FlashColors.textSecondary,
                                 fontSize: 11,
@@ -1319,7 +1353,7 @@ class _VideoNoteView extends ConsumerWidget {
         height: 220,
         decoration: BoxDecoration(
           color: Colors.black26,
-          borderRadius: BorderRadius.circular(76),
+          borderRadius: BorderRadius.circular(60),
         ),
         child: const Center(
           child: SizedBox(
@@ -1335,7 +1369,7 @@ class _VideoNoteView extends ConsumerWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: Colors.black26,
-          borderRadius: BorderRadius.circular(76),
+          borderRadius: BorderRadius.circular(60),
         ),
         child: const Text('Видео недоступно'),
       ),
@@ -1409,7 +1443,7 @@ class _VideoNotePlayerState extends State<_VideoNotePlayer> {
         active.setVolume(_muted ? 0 : 1);
       },
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(76),
+        borderRadius: BorderRadius.circular(60),
         child: SizedBox(
           width: 220,
           height: 220,
