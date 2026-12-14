@@ -1265,6 +1265,7 @@ wss.on("connection", (ws, req) => {
 
     if (!clients.has(userId)) clients.set(userId, new Set());
     clients.get(userId).add(ws);
+    cancelPendingCallDrop(userId);
     broadcastAll({ type: "presence", user_id: userId, status: "online" });
     // Send the current presence snapshot to the freshly connected client so a reload
     // does not lose who is online until the next presence event.
@@ -1315,6 +1316,9 @@ wss.on("connection", (ws, req) => {
         if (clients.get(userId)?.size === 0) {
             clients.delete(userId);
             broadcastAll({ type: "presence", user_id: userId, status: "offline" });
+            // Give the client a few seconds to reconnect before ending the call:
+            // a short Wi-Fi/LTE blip must not kill an ongoing call.
+            scheduleDropCallsForUser(userId);
         }
     });
 
@@ -1350,7 +1354,7 @@ function handleCallSignal(ws, data, user) {
         if (!clients.get(to)?.size) return sendWs(ws.userId, { type: "call_unavailable", call_id: callId, reason: "offline" });
         if ([...activeCalls.values()].some(c => c.from === ws.userId || c.to === ws.userId)) return sendWs(ws.userId, { type: "call_busy", call_id: callId });
         const me = getUserById(ws.userId);
-        activeCalls.set(callId, { call_id: callId, from: ws.userId, to, call_type: data.call_type === "video" ? "video" : "audio", created_at: Date.now() });
+        activeCalls.set(callId, { call_id: callId, from: ws.userId, to, call_type: data.call_type === "video" ? "video" : "audio", created_at: Date.now(), accepted_at: 0 });
         const ok = sendWs(to, { type: "call_invite", call_id: callId, from: { id: ws.userId, username: user.username, display_name: me?.display_name || user.username, avatar_url: me?.avatar_url || "" }, call_type: data.call_type === "video" ? "video" : "audio" });
         if (!ok) { activeCalls.delete(callId); sendWs(ws.userId, { type: "call_unavailable", call_id: callId, reason: "offline" }); }
         return;
@@ -1364,7 +1368,7 @@ function handleCallSignal(ws, data, user) {
             forward(data.type === "call_busy" ? "call_busy" : data.type, { reason: cleanString(data.reason, 32) || "ended" });
             activeCalls.delete(callId);
             break;
-        case "call_accept": forward("call_accept"); break;
+        case "call_accept": call.accepted_at = Date.now(); forward("call_accept"); break;
         case "call_offer": forward("call_offer", { sdp: data.sdp }); break;
         case "call_answer": forward("call_answer", { sdp: data.sdp }); break;
         case "call_ice": forward("call_ice", { candidate: data.candidate }); break;
@@ -1372,9 +1376,53 @@ function handleCallSignal(ws, data, user) {
         default: break;
     }
 }
+
+// Called when the last WebSocket of a user is gone: end any call they take part in
+// and tell the other side, so nobody is stuck in a "call is going" state.
+function dropCallsForUser(userId, reason = "disconnected") {
+    for (const [id, call] of activeCalls) {
+        if (call.from !== userId && call.to !== userId) continue;
+        activeCalls.delete(id);
+        sendWs(call.from === userId ? call.to : call.from, { type: "call_end", call_id: id, reason });
+    }
+}
+
+// Grace period before a disconnected client is considered gone. The client
+// reconnects within a few seconds after a short network drop, and cancelPending
+// CallDrop() keeps the call alive in that case.
+const pendingCallDrops = new Map();
+function scheduleDropCallsForUser(userId) {
+    if (pendingCallDrops.has(userId)) return;
+    const timer = setTimeout(() => {
+        pendingCallDrops.delete(userId);
+        if (!clients.get(userId)?.size) dropCallsForUser(userId);
+    }, 15000);
+    if (timer.unref) timer.unref();
+    pendingCallDrops.set(userId, timer);
+}
+function cancelPendingCallDrop(userId) {
+    const timer = pendingCallDrops.get(userId);
+    if (!timer) return;
+    clearTimeout(timer);
+    pendingCallDrops.delete(userId);
+}
+
+// An invite that was never accepted must not stay forever (ring timeout is
+// 45s on the clients). Accepted calls are live media sessions and must never
+// be killed by a timer - they end only when a client sends call_end or the
+// connection is gone. A very generous cap (6 hours) is only a safety net
+// against leaked entries after a server-side crash of one client.
 setInterval(() => {
     const now = Date.now();
-    for (const [id, call] of activeCalls) if (now - call.created_at > 120000) { activeCalls.delete(id); sendWs(call.from, { type: "call_end", call_id: id, reason: "timeout" }); sendWs(call.to, { type: "call_end", call_id: id, reason: "timeout" }); }
+    for (const [id, call] of activeCalls) {
+        const accepted = call.accepted_at > 0;
+        const age = now - (accepted ? call.accepted_at : call.created_at);
+        const limit = accepted ? 6 * 60 * 60 * 1000 : 90 * 1000;
+        if (age <= limit) continue;
+        activeCalls.delete(id);
+        sendWs(call.from, { type: "call_end", call_id: id, reason: accepted ? "ended" : "timeout" });
+        sendWs(call.to, { type: "call_end", call_id: id, reason: accepted ? "ended" : "timeout" });
+    }
 }, 30000).unref();
 
 // Multer and other upload errors must answer as JSON, otherwise the client

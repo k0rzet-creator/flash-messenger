@@ -9,6 +9,7 @@ const DEFAULT_ICE: RTCIceServer[] = [
 const RING_TIMEOUT = 45_000;
 const CONNECT_TIMEOUT = 30_000;
 const NOTICE_TIME = 2200;
+const ICE_TTL = 6 * 60 * 60 * 1000;
 
 interface Runtime {
     pc: RTCPeerConnection | null;
@@ -16,10 +17,12 @@ interface Runtime {
     remote: MediaStream | null;
     pendingIce: RTCIceCandidateInit[];
     ice: RTCIceServer[] | null;
+    iceAt: number;
     ringTimer: number | null;
     connectTimer: number | null;
     noticeTimer: number | null;
     keepalive: number | null;
+    restartTimer: number | null;
 }
 
 const rt: Runtime = {
@@ -28,11 +31,15 @@ const rt: Runtime = {
     remote: null,
     pendingIce: [],
     ice: null,
+    iceAt: 0,
     ringTimer: null,
     connectTimer: null,
     noticeTimer: null,
     keepalive: null,
+    restartTimer: null,
 };
+
+let restartAttempts = 0;
 
 type MediaListener = () => void;
 const mediaListeners = new Set<MediaListener>();
@@ -57,10 +64,13 @@ function peerName(peer: CallPeer | null) {
 }
 
 async function getIceServers(): Promise<RTCIceServer[]> {
-    if (rt.ice) return rt.ice;
+    if (rt.ice && Date.now() - rt.iceAt < ICE_TTL) return rt.ice;
     try {
         const data = await api<{ ice_servers: RTCIceServer[] }>("/api/ice");
-        if (Array.isArray(data.ice_servers) && data.ice_servers.length) rt.ice = data.ice_servers;
+        if (Array.isArray(data.ice_servers) && data.ice_servers.length) {
+            rt.ice = data.ice_servers;
+            rt.iceAt = Date.now();
+        }
     } catch {
         /* use default */
     }
@@ -153,6 +163,64 @@ function send(payload: Record<string, unknown>) {
     live.send(payload);
 }
 
+function clearRestartTimer() {
+    if (rt.restartTimer) {
+        clearTimeout(rt.restartTimer);
+        rt.restartTimer = null;
+    }
+}
+
+function restartIce() {
+    const pc = rt.pc;
+    const call = useStore.getState().call;
+    if (!pc || !call.isCaller || !call.callId || call.phase !== "active") return;
+    if (!pc.remoteDescription) return;
+    if (restartAttempts >= 4) {
+        endWithNotice("Соединение потеряно");
+        return;
+    }
+    restartAttempts += 1;
+    void (async () => {
+        try {
+            const offer = await pc.createOffer({ iceRestart: true });
+            await pc.setLocalDescription(offer);
+            send({ type: "call_offer", call_id: call.callId, sdp: pc.localDescription });
+        } catch {
+            /* ignore: next attempt will retry */
+        }
+    })();
+}
+
+/**
+ * WebRTC media does not depend on the signalling WebSocket. If the media
+ * connection drops (Wi-Fi switch, NAT rebinding, TURN allocation renewal),
+ * try an ICE restart instead of immediately ending the call. The caller
+ * renegotiates; the callee answers.
+ */
+function scheduleRestart(delay: number) {
+    if (rt.restartTimer) return;
+    if (useStore.getState().call.phase !== "active") return;
+    rt.restartTimer = window.setTimeout(() => {
+        rt.restartTimer = null;
+        const call = useStore.getState().call;
+        if (call.phase !== "active" || !rt.pc) return;
+        if (rt.pc.connectionState === "connected") return;
+        if (call.isCaller) {
+            restartIce();
+            if (useStore.getState().call.phase === "active") scheduleRestart(6000);
+        } else {
+            // The caller drives the ICE restart. Give it a few rounds before
+            // deciding that the call is really gone.
+            if (restartAttempts >= 4) {
+                endWithNotice("Соединение потеряно");
+                return;
+            }
+            restartAttempts += 1;
+            scheduleRestart(7000);
+        }
+    }, delay);
+}
+
 function createPeerConnection() {
     const pc = new RTCPeerConnection({
         iceServers: rt.ice || DEFAULT_ICE,
@@ -177,14 +245,24 @@ function createPeerConnection() {
     };
     pc.onconnectionstatechange = () => {
         if (rt.pc !== pc) return;
-        if (pc.connectionState === "connected") onConnected();
-        else if (pc.connectionState === "failed") {
-            send({
-                type: "call_end",
-                call_id: useStore.getState().call.callId,
-                reason: "connection_failed",
-            });
-            endWithNotice("Не удалось соединиться");
+        const state = pc.connectionState;
+        if (state === "connected") {
+            clearRestartTimer();
+            restartAttempts = 0;
+            onConnected();
+        } else if (state === "disconnected") {
+            scheduleRestart(4000);
+        } else if (state === "failed") {
+            if (useStore.getState().call.phase === "active") {
+                scheduleRestart(1000);
+            } else {
+                send({
+                    type: "call_end",
+                    call_id: useStore.getState().call.callId,
+                    reason: "connection_failed",
+                });
+                endWithNotice("Не удалось соединиться");
+            }
         }
     };
     if (rt.local) rt.local.getTracks().forEach((track) => pc.addTrack(track, rt.local!));
@@ -218,6 +296,8 @@ function cleanup() {
     if (rt.connectTimer) clearTimeout(rt.connectTimer);
     if (rt.noticeTimer) clearTimeout(rt.noticeTimer);
     if (rt.keepalive) clearInterval(rt.keepalive);
+    clearRestartTimer();
+    restartAttempts = 0;
     rt.ringTimer = null;
     rt.connectTimer = null;
     rt.noticeTimer = null;
@@ -427,13 +507,15 @@ async function onAccepted() {
 async function onOffer(sdp: RTCSessionDescriptionInit) {
     const call = useStore.getState().call;
     if (!rt.pc || call.isCaller) return;
-    rt.connectTimer = window.setTimeout(() => {
-        rt.connectTimer = null;
-        if (useStore.getState().call.phase === "connecting") {
-            send({ type: "call_end", call_id: call.callId, reason: "timeout" });
-            endWithNotice("Не удалось соединиться");
-        }
-    }, CONNECT_TIMEOUT);
+    if (call.phase === "connecting") {
+        rt.connectTimer = window.setTimeout(() => {
+            rt.connectTimer = null;
+            if (useStore.getState().call.phase === "connecting") {
+                send({ type: "call_end", call_id: call.callId, reason: "timeout" });
+                endWithNotice("Не удалось соединиться");
+            }
+        }, CONNECT_TIMEOUT);
+    }
     try {
         await rt.pc.setRemoteDescription(new RTCSessionDescription(sdp));
         flushIce();
@@ -556,6 +638,9 @@ let socketLostTimer: number | null = null;
 export function onSocketClosed() {
     const call = useStore.getState().call;
     if (call.phase === "idle" || call.phase === "ended") return;
+    // Media goes peer-to-peer: a dropped signalling socket does not interrupt
+    // an already established call. Only ringing/connecting states depend on it.
+    if (call.phase === "active") return;
     if (socketLostTimer) clearTimeout(socketLostTimer);
     socketLostTimer = window.setTimeout(() => {
         socketLostTimer = null;

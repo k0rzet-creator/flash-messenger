@@ -101,11 +101,14 @@ class CallController extends Notifier<CallState> {
   RTCVideoRenderer? _remoteRenderer;
   final List<RTCIceCandidate> _pendingIce = [];
   List<Map<String, dynamic>>? _iceServers;
+  int _iceAt = 0;
 
   Timer? _ringTimer;
   Timer? _connectTimer;
   Timer? _noticeTimer;
   Timer? _ringtoneTimer;
+  Timer? _restartTimer;
+  int _restartAttempts = 0;
   StreamSubscription<SocketEvent>? _events;
 
   @override
@@ -531,15 +534,25 @@ class CallController extends Notifier<CallState> {
       if (!identical(_pc, pc)) return;
       if (connectionState ==
           RTCPeerConnectionState.RTCPeerConnectionStateConnected) {
+        _restartTimer?.cancel();
+        _restartTimer = null;
+        _restartAttempts = 0;
         _onConnected();
       } else if (connectionState ==
+          RTCPeerConnectionState.RTCPeerConnectionStateDisconnected) {
+        _scheduleIceRestart(4000);
+      } else if (connectionState ==
           RTCPeerConnectionState.RTCPeerConnectionStateFailed) {
-        _send({
-          'type': 'call_end',
-          'call_id': state.callId,
-          'reason': 'connection_failed',
-        });
-        _endWithNotice('Не удалось соединиться');
+        if (state.phase == CallPhase.active) {
+          _scheduleIceRestart(1000);
+        } else {
+          _send({
+            'type': 'call_end',
+            'call_id': state.callId,
+            'reason': 'connection_failed',
+          });
+          _endWithNotice('Не удалось соединиться');
+        }
       }
     };
 
@@ -613,9 +626,60 @@ class CallController extends Notifier<CallState> {
     });
   }
 
+  /// Медиа идёт напрямую между устройствами, поэтому обрыв WebSocket не
+  /// завершает звонок. Если медиасоединение просело (смена Wi-Fi/LTE, NAT),
+  /// перезапускаем ICE вместо мгновенного завершения звонка.
+  void _scheduleIceRestart(int delayMs) {
+    if (state.phase != CallPhase.active || _restartTimer != null) return;
+    _restartTimer = Timer(Duration(milliseconds: delayMs), () {
+      _restartTimer = null;
+      final pc = _pc;
+      if (state.phase != CallPhase.active || pc == null) return;
+      if (state.isCaller) {
+        _restartIce();
+        if (state.phase == CallPhase.active) _scheduleIceRestart(6000);
+      } else {
+        // Пересогласование запускает звонящий; ждём несколько раундов.
+        if (_restartAttempts >= 4) {
+          _endWithNotice('Соединение потеряно');
+          return;
+        }
+        _restartAttempts++;
+        _scheduleIceRestart(7000);
+      }
+    });
+  }
+
+  Future<void> _restartIce() async {
+    final pc = _pc;
+    if (pc == null || state.phase != CallPhase.active) return;
+    if (_restartAttempts >= 4) {
+      _endWithNotice('Соединение потеряно');
+      return;
+    }
+    _restartAttempts++;
+    try {
+      final offer = await pc.createOffer({'iceRestart': true});
+      await pc.setLocalDescription(offer);
+      final description = await pc.getLocalDescription();
+      _send({
+        'type': 'call_offer',
+        'call_id': state.callId,
+        'sdp': {
+          'sdp': description?.sdp,
+          'type': description?.type,
+        },
+      });
+    } catch (_) {}
+  }
+
   Future<List<Map<String, dynamic>>> _ice() async {
     final cached = _iceServers;
-    if (cached != null) return cached;
+    if (cached != null &&
+        DateTime.now().millisecondsSinceEpoch - _iceAt <
+            const Duration(hours: 6).inMilliseconds) {
+      return cached;
+    }
     var servers = <Map<String, dynamic>>[];
     final api = ref.read(apiClientProvider);
     if (api != null) {
@@ -631,6 +695,7 @@ class CallController extends Notifier<CallState> {
       ];
     }
     _iceServers = servers;
+    _iceAt = DateTime.now().millisecondsSinceEpoch;
     return servers;
   }
 
@@ -683,9 +748,12 @@ class CallController extends Notifier<CallState> {
     _ringTimer?.cancel();
     _connectTimer?.cancel();
     _noticeTimer?.cancel();
+    _restartTimer?.cancel();
     _ringTimer = null;
     _connectTimer = null;
     _noticeTimer = null;
+    _restartTimer = null;
+    _restartAttempts = 0;
     _stopRingtone();
     try {
       Helper.setSpeakerphoneOn(false);
