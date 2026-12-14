@@ -185,7 +185,17 @@ function revokeSession(sessionId, userId) {
     if (!row) return false;
     db.prepare("INSERT OR REPLACE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)").run(row.id, row.expires_at);
     db.prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
+    kickSessionSockets(userId, row.id);
     return true;
+}
+
+// Немедленно отключает активные WebSocket-соединения сессии, чтобы устройство,
+// которое сейчас онлайн, сразу разлогинилось, а не ждало следующего запроса.
+function kickSessionSockets(userId, jti) {
+    if (!jti) return;
+    clients.get(userId)?.forEach(ws => {
+        if (ws.jti === jti) { try { ws.close(1008, "token_revoked"); } catch (e) {} }
+    });
 }
 function adminLog(req, action, targetId, details) { try { db.prepare("INSERT INTO admin_logs (id, admin_id, action, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(uuid(), req.userId, action, targetId || "", details ? JSON.stringify(details) : "", Date.now()); } catch (e) {} }
 setInterval(() => { try { db.prepare("DELETE FROM revoked_tokens WHERE expires_at < ?").run(Date.now()); } catch (e) {} }, 3600000).unref();
@@ -548,6 +558,7 @@ app.post("/api/logout", auth, (req, res) => {
     revokeToken(req.token);
     const jti = tokenJti(req.token);
     if (jti) db.prepare("DELETE FROM sessions WHERE id = ?").run(jti);
+    if (jti) kickSessionSockets(req.userId, jti);
     res.json({ ok: true });
 });
 
@@ -574,6 +585,7 @@ app.post("/api/sessions/revoke-others", auth, (req, res) => {
             db.prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
         }
     })();
+    for (const row of rows) kickSessionSockets(req.userId, row.id);
     res.json({ ok: true, revoked: rows.length });
 });
 
@@ -1383,6 +1395,7 @@ wss.on("connection", (ws, req) => {
 
     ws.id = crypto.randomUUID();
     ws.userId = userId;
+    ws.jti = tokenJti(token);
     ws.isAlive = true;
 
     if (!clients.has(userId)) clients.set(userId, new Set());
