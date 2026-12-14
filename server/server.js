@@ -123,6 +123,11 @@ db.exec(`
     CREATE TABLE IF NOT EXISTS revoked_tokens (
         jti TEXT PRIMARY KEY, expires_at INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS sessions (
+        id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at INTEGER NOT NULL,
+        last_seen INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+        ip TEXT DEFAULT '', platform TEXT DEFAULT '', user_agent TEXT DEFAULT ''
+    );
     CREATE TABLE IF NOT EXISTS admin_logs (
         id TEXT PRIMARY KEY, admin_id TEXT, action TEXT NOT NULL, target_id TEXT, details TEXT, created_at INTEGER NOT NULL
     );
@@ -132,6 +137,7 @@ db.exec(`
     );
     CREATE INDEX IF NOT EXISTS idx_messages_chat ON messages(chat_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_chat_members_user ON chat_members(user_id);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id, last_seen);
     CREATE INDEX IF NOT EXISTS idx_reactions_message ON message_reactions(message_id);
 `);
 
@@ -141,6 +147,46 @@ function makeToken(userId) { return jwt.sign({ userId, jti: uuid() }, JWT_SECRET
 function tokenJti(token) { try { return jwt.decode(token)?.jti || ""; } catch (e) { return ""; } }
 function isTokenRevoked(token) { const jti = tokenJti(token); return !!jti && !!db.prepare("SELECT 1 FROM revoked_tokens WHERE jti = ?").get(jti); }
 function revokeToken(token) { const jti = tokenJti(token); if (!jti) return; const decoded = jwt.decode(token); db.prepare("INSERT OR REPLACE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)").run(jti, decoded?.exp ? decoded.exp * 1000 : Date.now() + 30 * 86400000); }
+
+// ---------- сессии (менеджер устройств) ----------
+function clientIp(req) {
+    const forwarded = String(req.headers["x-forwarded-for"] || "").split(",")[0].trim();
+    return forwarded || req.socket?.remoteAddress || "";
+}
+function detectPlatform(req) {
+    const requested = cleanString(req.body && req.body.platform, 24).toLowerCase();
+    if (requested) return requested;
+    const ua = String(req.headers["user-agent"] || "").toLowerCase();
+    if (ua.includes("android")) return "android";
+    if (ua.includes("iphone") || ua.includes("ipad")) return "ios";
+    if (ua.includes("windows")) return "windows";
+    if (ua.includes("mac os")) return "macos";
+    if (ua.includes("linux")) return "linux";
+    return "web";
+}
+function registerSession(req, token) {
+    const decoded = jwt.decode(token) || {};
+    if (!decoded.jti) return;
+    const now = Date.now();
+    db.prepare("INSERT OR REPLACE INTO sessions (id, user_id, created_at, last_seen, expires_at, ip, platform, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+        .run(decoded.jti, decoded.userId, decoded.iat ? decoded.iat * 1000 : now, now, decoded.exp ? decoded.exp * 1000 : now + 30 * 86400000, clientIp(req), detectPlatform(req), String(req.headers["user-agent"] || "").slice(0, 300));
+    db.prepare("DELETE FROM sessions WHERE expires_at < ?").run(now);
+}
+function touchSession(req, token) {
+    const decoded = jwt.decode(token) || {};
+    if (!decoded.jti) return;
+    const row = db.prepare("SELECT last_seen FROM sessions WHERE id = ?").get(decoded.jti);
+    if (!row) return registerSession(req, token);
+    const now = Date.now();
+    if (now - row.last_seen > 60000) db.prepare("UPDATE sessions SET last_seen = ? WHERE id = ?").run(now, decoded.jti);
+}
+function revokeSession(sessionId, userId) {
+    const row = db.prepare("SELECT id, expires_at FROM sessions WHERE id = ? AND user_id = ?").get(sessionId, userId);
+    if (!row) return false;
+    db.prepare("INSERT OR REPLACE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)").run(row.id, row.expires_at);
+    db.prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
+    return true;
+}
 function adminLog(req, action, targetId, details) { try { db.prepare("INSERT INTO admin_logs (id, admin_id, action, target_id, details, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(uuid(), req.userId, action, targetId || "", details ? JSON.stringify(details) : "", Date.now()); } catch (e) {} }
 setInterval(() => { try { db.prepare("DELETE FROM revoked_tokens WHERE expires_at < ?").run(Date.now()); } catch (e) {} }, 3600000).unref();
 
@@ -402,6 +448,7 @@ function auth(req, res, next) {
         if (user.is_banned) return res.status(403).json({ error: "user_banned" });
         req.userId = payload.userId;
         req.token = token;
+        touchSession(req, token);
         const now = Date.now();
         if (now - (lastSeenUpdates.get(req.userId) || 0) > 60000) {
             db.prepare("UPDATE users SET last_seen = ? WHERE id = ?").run(now, req.userId);
@@ -478,6 +525,7 @@ app.post("/api/register", rateLimitMiddleware("register", 5, 60000), connAuth, a
     const isFirst = db.prepare("SELECT COUNT(*) as count FROM users").get().count === 0;
     db.prepare(`INSERT INTO users (id, username, display_name, password_hash, created_at, last_seen, is_admin) VALUES (?, ?, ?, ?, ?, ?, ?)`).run(id, clean, displayName || clean, hash, now, now, isFirst ? 1 : 0);
     const token = makeToken(id);
+    registerSession(req, token);
     res.json({ token, user: getUserById(id) });
 });
 
@@ -492,12 +540,41 @@ app.post("/api/login", rateLimitMiddleware("login", 10, 60000), connAuth, async 
     if (!captchaOk) return res.status(400).json({ error: "captcha_failed" });
 
     const token = makeToken(user.id);
+    registerSession(req, token);
     res.json({ token, user: getUserById(user.id) });
 });
 
 app.post("/api/logout", auth, (req, res) => {
     revokeToken(req.token);
+    const jti = tokenJti(req.token);
+    if (jti) db.prepare("DELETE FROM sessions WHERE id = ?").run(jti);
     res.json({ ok: true });
+});
+
+// ---------------------------------------------------------------- сессии
+app.get("/api/sessions", auth, (req, res) => {
+    const current = tokenJti(req.token);
+    const rows = db.prepare("SELECT id, created_at, last_seen, expires_at, ip, platform, user_agent FROM sessions WHERE user_id = ? ORDER BY last_seen DESC").all(req.userId);
+    res.json(rows.map(s => ({ ...s, current: s.id === current })));
+});
+
+app.post("/api/sessions/revoke", auth, (req, res) => {
+    const sessionId = cleanString(req.body.session_id, 64);
+    if (!sessionId) return res.status(400).json({ error: "missing_session" });
+    if (!revokeSession(sessionId, req.userId)) return res.status(404).json({ error: "not_found" });
+    res.json({ ok: true });
+});
+
+app.post("/api/sessions/revoke-others", auth, (req, res) => {
+    const current = tokenJti(req.token);
+    const rows = db.prepare("SELECT id, expires_at FROM sessions WHERE user_id = ? AND id != ?").all(req.userId, current);
+    db.transaction(() => {
+        for (const row of rows) {
+            db.prepare("INSERT OR REPLACE INTO revoked_tokens (jti, expires_at) VALUES (?, ?)").run(row.id, row.expires_at);
+            db.prepare("DELETE FROM sessions WHERE id = ?").run(row.id);
+        }
+    })();
+    res.json({ ok: true, revoked: rows.length });
 });
 
 app.get("/api/me", auth, (req, res) => {
@@ -706,7 +783,7 @@ app.get("/api/chats/:id/info", auth, (req, res) => {
     const member = db.prepare("SELECT role, is_muted, is_pinned, is_blocked FROM chat_members WHERE chat_id = ? AND user_id = ?").get(chat.id, req.userId);
     if (!member) return res.status(403).json({ error: "not_member" });
     const members = db.prepare(`SELECT u.id, u.username, u.display_name, u.avatar_url, u.badge, u.name_style, cm.role, cm.is_muted FROM chat_members cm JOIN users u ON u.id = cm.user_id WHERE cm.chat_id = ?`).all(chat.id);
-    res.json({ ...chat, my_role: member.role, is_muted: member.is_muted, is_pinned: member.is_pinned, is_blocked: member.is_blocked, members });
+    res.json({ ...chat, my_role: member.role, is_muted: member.is_muted, is_pinned: member.is_pinned, is_blocked: member.is_blocked, is_owner: chat.created_by === req.userId, members });
 });
 
 app.post("/api/chats/:id/avatar", auth, upload.single("avatar"), (req, res) => {
@@ -730,12 +807,22 @@ app.post("/api/chats/:id/update", auth, (req, res) => {
     const updates = []; const values = [];
     if (typeof name === 'string' && name.trim()) { updates.push("name = ?"); values.push(cleanString(name, 100)); }
     if (typeof bio === 'string') { updates.push("bio = ?"); values.push(cleanString(bio, 130)); }
-    if (typeof username === 'string' && username.trim()) {
-        const cleanUsername = cleanString(username, 32).toLowerCase().replace(/[^a-z0-9_]/g, "");
-        if (cleanUsername.length < 3) return res.status(400).json({ error: "username_too_short" });
-        if (db.prepare("SELECT id FROM chats WHERE username = ? AND id != ?").get(cleanUsername, chatId)) return res.status(400).json({ error: "username_taken" });
-        updates.push("username = ?", "is_public = 1");
-        values.push(cleanUsername);
+    if (typeof username === 'string') {
+        if (!username.trim()) {
+            // Пустой username делает чат приватным (по приглашению).
+            updates.push("username = ?", "is_public = 0");
+            values.push("");
+        } else {
+            const cleanUsername = cleanString(username, 32).toLowerCase().replace(/[^a-z0-9_]/g, "");
+            if (cleanUsername.length < 3) return res.status(400).json({ error: "username_too_short" });
+            if (db.prepare("SELECT id FROM chats WHERE username = ? AND id != ?").get(cleanUsername, chatId)) return res.status(400).json({ error: "username_taken" });
+            updates.push("username = ?", "is_public = 1");
+            values.push(cleanUsername);
+        }
+    }
+    if (req.body.is_public === true || req.body.is_public === false) {
+        updates.push("is_public = ?");
+        values.push(req.body.is_public ? 1 : 0);
     }
     if (updates.length === 0) return res.json({ ok: true });
     values.push(chatId);
@@ -759,6 +846,10 @@ app.post("/api/chats/:id/member/manage", auth, (req, res) => {
     const target = db.prepare("SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?").get(chatId, user_id);
     if (!target) return res.status(404).json({ error: "not_member" });
 
+    const isOwner = chat.created_by === req.userId;
+    // Роли меняет только владелец. Обычный админ не трогает других админов.
+    if ((action === 'promote' || target.role === 'admin') && !isOwner) return res.status(403).json({ error: "only_owner" });
+
     if (action === 'kick') db.prepare("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?").run(chatId, user_id);
     else if (action === 'mute') db.prepare("UPDATE chat_members SET is_muted = ? WHERE chat_id = ? AND user_id = ?").run(mute ? 1 : 0, chatId, user_id);
     else if (action === 'promote') {
@@ -767,8 +858,39 @@ app.post("/api/chats/:id/member/manage", auth, (req, res) => {
             if (adminCount <= 1) return res.status(400).json({ error: "last_admin" });
         }
         db.prepare("UPDATE chat_members SET role = ? WHERE chat_id = ? AND user_id = ?").run(promote ? 'admin' : 'member', chatId, user_id);
-    }
+    } else return res.status(400).json({ error: "invalid_action" });
     broadcast(chatId, { type: "member_updated", chat_id: chatId, user_id });
+    res.json({ ok: true });
+});
+
+// Выход из группы/канала. Владелец передаёт владение следующему админу
+// (или участнику), а если он был один - чат удаляется.
+app.post("/api/chats/:id/leave", auth, (req, res) => {
+    const chatId = req.params.id;
+    const chat = db.prepare("SELECT id, type, created_by FROM chats WHERE id = ?").get(chatId);
+    if (!chat) return res.status(404).json({ error: "not_found" });
+    const member = db.prepare("SELECT role FROM chat_members WHERE chat_id = ? AND user_id = ?").get(chatId, req.userId);
+    if (!member) return res.status(403).json({ error: "not_member" });
+    if (chat.type === 'saved') return res.status(400).json({ error: "cannot_leave" });
+
+    if (chat.created_by === req.userId) {
+        const next = db.prepare("SELECT user_id, role FROM chat_members WHERE chat_id = ? AND user_id != ? ORDER BY (role = 'admin') DESC, joined_at ASC LIMIT 1").get(chatId, req.userId);
+        if (!next) {
+            broadcast(chatId, { type: "chat_deleted", chat_id: chatId });
+            db.transaction(() => {
+                db.prepare("DELETE FROM chat_members WHERE chat_id = ?").run(chatId);
+                db.prepare("DELETE FROM messages WHERE chat_id = ?").run(chatId);
+                db.prepare("DELETE FROM chats WHERE id = ?").run(chatId);
+            })();
+            return res.json({ ok: true, deleted: true });
+        }
+        db.transaction(() => {
+            db.prepare("UPDATE chats SET created_by = ? WHERE id = ?").run(next.user_id, chatId);
+            if (next.role !== 'admin') db.prepare("UPDATE chat_members SET role = 'admin' WHERE chat_id = ? AND user_id = ?").run(chatId, next.user_id);
+        })();
+    }
+    db.prepare("DELETE FROM chat_members WHERE chat_id = ? AND user_id = ?").run(chatId, req.userId);
+    broadcast(chatId, { type: "member_updated", chat_id: chatId, user_id: req.userId });
     res.json({ ok: true });
 });
 

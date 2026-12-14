@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 
 import '../core/errors.dart';
 import '../models/chat.dart';
+import '../models/chat_info.dart';
 import '../models/message.dart';
 import '../models/server_profile.dart';
 import '../models/sticker.dart';
@@ -111,7 +112,7 @@ class ApiClient {
   }) => _guard(() async {
     final response = await _dio.post(
       '/api/login',
-      data: {'username': username, 'password': password, 'recaptcha_token': ''},
+      data: {'username': username, 'password': password, 'recaptcha_token': '', 'platform': 'android'},
     );
     final data = response.data;
     if (data is Map && data['token'] is String && data['user'] is Map) {
@@ -135,6 +136,7 @@ class ApiClient {
         'password': password,
         'display_name': displayName,
         'recaptcha_token': '',
+        'platform': 'android',
       },
     );
     final data = response.data;
@@ -467,6 +469,150 @@ class ApiClient {
       '/api/chats/block',
       data: {'chat_id': chatId, 'block': blocked},
     );
+  });
+
+  // ------------------------------------------------------- поиск и группы
+
+  Future<List<Map<String, dynamic>>> search(
+    String query, {
+    String type = 'chats',
+  }) => _guard(() async {
+    final response = await _dio.get(
+      '/api/search',
+      queryParameters: {'q': query, 'type': type},
+    );
+    final data = response.data;
+    if (data is! List) return const [];
+    return data.whereType<Map>().map((item) => item.cast<String, dynamic>()).toList(growable: false);
+  });
+
+  Future<ChatInfo> fetchChatInfo(String chatId) => _guard(() async {
+    final response = await _dio.get('/api/chats/$chatId/info');
+    final data = response.data;
+    if (data is Map) return ChatInfo.fromJson(data.cast<String, dynamic>());
+    throw const ApiException('Сервер не вернул данные чата');
+  });
+
+  Future<String> createChat({
+    required String name,
+    required String type,
+    String bio = '',
+    String username = '',
+  }) => _guard(() async {
+    final response = await _dio.post(
+      '/api/chats/create',
+      data: {
+        'name': name,
+        'type': type,
+        'bio': bio,
+        'username': username,
+      },
+    );
+    final data = response.data;
+    if (data is Map && data['chat_id'] is String) return data['chat_id'] as String;
+    throw const ApiException('Сервер не создал чат');
+  });
+
+  Future<String> joinChat({String inviteCode = '', String username = ''}) =>
+      _guard(() async {
+        final response = await _dio.post(
+          '/api/chats/join',
+          data: {
+            if (inviteCode.isNotEmpty) 'invite_code': inviteCode,
+            if (username.isNotEmpty) 'username': username,
+          },
+        );
+        final data = response.data;
+        if (data is Map && data['chat_id'] is String) return data['chat_id'] as String;
+        throw const ApiException('Не удалось вступить в чат');
+      });
+
+  Future<void> updateChatInfo(
+    String chatId, {
+    String? name,
+    String? bio,
+    String? username,
+    bool? isPublic,
+  }) => _guard(() async {
+    await _dio.post(
+      '/api/chats/$chatId/update',
+      data: {
+        if (name != null) 'name': name,
+        if (bio != null) 'bio': bio,
+        if (username != null) 'username': username,
+        if (isPublic != null) 'is_public': isPublic,
+      },
+    );
+  });
+
+  Future<String> uploadChatAvatar(String chatId, String path) => _guard(() async {
+    final form = FormData.fromMap({
+      'avatar': await MultipartFile.fromFile(path),
+    });
+    final response = await _dio.post('/api/chats/$chatId/avatar', data: form);
+    final data = response.data;
+    if (data is Map && data['avatar_url'] is String) {
+      return data['avatar_url'] as String;
+    }
+    throw const ApiException('Сервер не вернул аватар чата');
+  });
+
+  Future<String> regenerateInvite(String chatId) => _guard(() async {
+    final response = await _dio.post('/api/chats/$chatId/invite/regenerate');
+    final data = response.data;
+    if (data is Map && data['invite_code'] is String) {
+      return data['invite_code'] as String;
+    }
+    throw const ApiException('Сервер не выдал приглашение');
+  });
+
+  Future<void> manageMember(
+    String chatId,
+    String userId,
+    String action, {
+    bool? mute,
+    bool? promote,
+  }) => _guard(() async {
+    await _dio.post(
+      '/api/chats/$chatId/member/manage',
+      data: {
+        'user_id': userId,
+        'action': action,
+        if (mute != null) 'mute': mute,
+        if (promote != null) 'promote': promote,
+      },
+    );
+  });
+
+  Future<void> leaveChat(String chatId) => _guard(() async {
+    await _dio.post('/api/chats/$chatId/leave');
+  });
+
+  Future<void> deleteChat(String chatId) => _guard(() async {
+    await _dio.post('/api/chats/$chatId/delete');
+  });
+
+  // ------------------------------------------------------------- сессии
+
+  Future<List<SessionInfo>> fetchSessions() => _guard(() async {
+    final response = await _dio.get('/api/sessions');
+    final data = response.data;
+    if (data is! List) return const [];
+    return data
+        .whereType<Map>()
+        .map((item) => SessionInfo.fromJson(item.cast<String, dynamic>()))
+        .toList(growable: false);
+  });
+
+  Future<void> revokeSession(String sessionId) => _guard(() async {
+    await _dio.post('/api/sessions/revoke', data: {'session_id': sessionId});
+  });
+
+  Future<int> revokeOtherSessions() => _guard(() async {
+    final response = await _dio.post('/api/sessions/revoke-others');
+    final data = response.data;
+    if (data is Map) return (data['revoked'] as num?)?.toInt() ?? 0;
+    return 0;
   });
 
   Future<T> _guard<T>(Future<T> Function() action) async {

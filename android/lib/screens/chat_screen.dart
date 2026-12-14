@@ -667,6 +667,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         actions: [
+          if (chat != null && !chat.isDirect)
+            IconButton(
+              tooltip: 'Информация о чате',
+              onPressed: () => context.push('/chats/${chat.id}/info'),
+              icon: const Icon(Icons.info_outline_rounded),
+            ),
           if (canOpenProfile) ...[
             IconButton(
               tooltip: 'Аудиозвонок',

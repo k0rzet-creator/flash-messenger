@@ -13,7 +13,7 @@ No ads. No tracking. Just you and your contacts.
 [![Node.js](https://img.shields.io/badge/Node.js-20+-ff2d6f?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/Electron-32+-ff2d6f?style=for-the-badge&logo=electron&logoColor=white)](https://electronjs.org)
 [![Flutter](https://img.shields.io/badge/Flutter-3.0+-ff2d6f?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Version](https://img.shields.io/badge/Version-0.9.2-ff2d6f?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/Version-0.9.3-ff2d6f?style=for-the-badge)](../../releases)
 
 </div>
 
@@ -74,6 +74,8 @@ There are no corporations reading your messages. No algorithms tracking your int
 - **Files & Media Gallery**
 - **Group Chats & Channels**
 - **Read receipts & replies**
+- **Global search** (chats, people, groups, channels)
+- **Session manager** — view and revoke devices
 
 </td>
 </tr>

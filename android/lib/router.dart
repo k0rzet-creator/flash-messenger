@@ -4,12 +4,16 @@ import 'package:go_router/go_router.dart';
 
 import 'models/chat.dart';
 import 'screens/appearance_screen.dart';
+import 'screens/chat_info_screen.dart';
 import 'screens/chat_screen.dart';
+import 'screens/create_chat_screen.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
 import 'screens/profile_edit_screen.dart';
 import 'screens/register_screen.dart';
+import 'screens/search_screen.dart';
 import 'screens/servers_screen.dart';
+import 'screens/sessions_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/stickers_screen.dart';
 import 'screens/user_profile_screen.dart';
@@ -32,14 +36,27 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, _) => const HomeShell(index: 0),
         routes: [
           GoRoute(
+            path: 'create',
+            builder: (_, _) => const CreateChatScreen(),
+          ),
+          GoRoute(
             path: ':id',
             builder: (context, state) => ChatScreen(
               chatId: state.pathParameters['id'] ?? '',
               chat: state.extra is Chat ? state.extra as Chat : null,
             ),
+            routes: [
+              GoRoute(
+                path: 'info',
+                builder: (context, state) => ChatInfoScreen(
+                  chatId: state.pathParameters['id'] ?? '',
+                ),
+              ),
+            ],
           ),
         ],
       ),
+      GoRoute(path: '/search', builder: (_, _) => const SearchScreen()),
       GoRoute(
         path: '/settings',
         builder: (_, _) => const HomeShell(index: 1),
@@ -51,6 +68,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'appearance',
             builder: (_, _) => const AppearanceScreen(),
+          ),
+          GoRoute(
+            path: 'sessions',
+            builder: (_, _) => const SessionsScreen(),
           ),
         ],
       ),

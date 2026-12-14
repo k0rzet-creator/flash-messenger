@@ -44,11 +44,42 @@ const WALLPAPERS = [
 const TABS = [
     { id: "profile", label: "Профиль", icon: "user" },
     { id: "appearance", label: "Оформление", icon: "palette" },
+    { id: "sessions", label: "Сессии", icon: "server" },
     { id: "servers", label: "Серверы", icon: "server" },
     { id: "about", label: "О приложении", icon: "info" },
 ] as const;
 
 type TabId = (typeof TABS)[number]["id"];
+
+type SessionRow = {
+    id: string;
+    created_at: number;
+    last_seen: number;
+    expires_at: number;
+    ip: string;
+    platform: string;
+    user_agent: string;
+    current: boolean;
+};
+
+const PLATFORM_LABELS: Record<string, string> = {
+    android: "Android",
+    ios: "iOS",
+    windows: "Windows",
+    macos: "macOS",
+    linux: "Linux",
+    web: "Веб-браузер",
+};
+
+function sessionPlatformLabel(platform: string) {
+    return PLATFORM_LABELS[platform] || "Устройство";
+}
+
+function formatSessionTime(timestamp: number) {
+    if (!timestamp) return "—";
+    const d = new Date(timestamp);
+    return d.toLocaleString("ru-RU", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
 
 async function downscaleImage(file: File, max = 1600): Promise<string> {
     const bitmap = await createImageBitmap(file);
@@ -86,8 +117,46 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const [statusError, setStatusError] = useState(false);
     const [pushOn, setPushOn] = useState(pushPermission() === "granted");
     const [addServerOpen, setAddServerOpen] = useState(false);
+    const [sessions, setSessions] = useState<SessionRow[]>([]);
+    const [sessionsLoading, setSessionsLoading] = useState(false);
     const avatarInput = useRef<HTMLInputElement>(null);
     const wallpaperInput = useRef<HTMLInputElement>(null);
+
+    async function loadSessions() {
+        setSessionsLoading(true);
+        try {
+            const rows = await api<SessionRow[]>("/api/sessions");
+            setSessions(rows);
+        } catch (e) {
+            useStore.getState().toast(translateError((e as Error).message), "error");
+        } finally {
+            setSessionsLoading(false);
+        }
+    }
+
+    async function revokeSession(id: string) {
+        try {
+            await api("/api/sessions/revoke", { method: "POST", body: JSON.stringify({ session_id: id }) });
+            await loadSessions();
+        } catch (e) {
+            useStore.getState().toast(translateError((e as Error).message), "error");
+        }
+    }
+
+    async function revokeOtherSessions() {
+        if (!window.confirm("Завершить все сессии, кроме текущей?")) return;
+        try {
+            const res = await api<{ revoked: number }>("/api/sessions/revoke-others", { method: "POST" });
+            useStore.getState().toast(res.revoked > 0 ? `Завершено сессий: ${res.revoked}` : "Других сессий нет", "success");
+            await loadSessions();
+        } catch (e) {
+            useStore.getState().toast(translateError((e as Error).message), "error");
+        }
+    }
+
+    useEffect(() => {
+        if (tab === "sessions") void loadSessions();
+    }, [tab]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -389,6 +458,57 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                         }
                     >
                         Сбросить оформление
+                    </button>
+                </>
+            )}
+
+            {tab === "sessions" && (
+                <>
+                    <p className="form-hint">
+                        Устройства и приложения, где выполнен вход в ваш аккаунт. Если видите незнакомую сессию —
+                        завершите её.
+                    </p>
+                    {sessionsLoading && sessions.length === 0 ? (
+                        <p className="form-hint">Загрузка…</p>
+                    ) : (
+                        <div className="server-list">
+                            {sessions.map((session) => (
+                                <div key={session.id} className={`server-item${session.current ? " active" : ""}`}>
+                                    <span className="ico" style={{ color: "var(--text-secondary)" }}>
+                                        <Icon name="server" size={18} />
+                                    </span>
+                                    <span className="info">
+                                        <span className="name">
+                                            {sessionPlatformLabel(session.platform)}
+                                            {session.current ? " · это устройство" : ""}
+                                        </span>
+                                        <span className="addr">
+                                            {session.ip ? `${session.ip} · ` : ""}
+                                            активна {formatSessionTime(session.last_seen)}
+                                        </span>
+                                    </span>
+                                    {!session.current && (
+                                        <button
+                                            className="icon-btn sm danger"
+                                            onClick={() => void revokeSession(session.id)}
+                                            aria-label="Завершить сессию"
+                                        >
+                                            <Icon name="logout" size={15} />
+                                        </button>
+                                    )}
+                                </div>
+                            ))}
+                            {!sessionsLoading && sessions.length === 0 && (
+                                <p className="form-hint">Активных сессий не найдено.</p>
+                            )}
+                        </div>
+                    )}
+                    <button
+                        className="btn btn-outline btn-sm"
+                        disabled={!sessions.some((s) => !s.current)}
+                        onClick={() => void revokeOtherSessions()}
+                    >
+                        <Icon name="logout" size={15} /> Выйти на всех других устройствах
                     </button>
                 </>
             )}

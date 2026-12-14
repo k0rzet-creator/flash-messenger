@@ -236,6 +236,16 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
+          IconButton(
+            tooltip: 'Поиск',
+            onPressed: () => context.push('/search'),
+            icon: const Icon(Icons.search_rounded),
+          ),
+          IconButton(
+            tooltip: 'Создать группу или канал',
+            onPressed: () => context.push('/chats/create'),
+            icon: const Icon(Icons.add_rounded),
+          ),
           if (!embedded)
             IconButton(
               tooltip: 'Настройки',
@@ -263,6 +273,8 @@ class _ChatTile extends ConsumerWidget {
     final avatarUrl = profile?.resolveFileUrl(chat.displayAvatarUrl);
     final subtitle = chat.isDirect
         ? (online ? 'в сети' : 'не в сети')
+        : chat.isSaved
+        ? 'Сохранённые сообщения'
         : (chat.type == 'channel' ? 'Канал' : 'Группа');
     final hasUnread = chat.unread > 0;
 

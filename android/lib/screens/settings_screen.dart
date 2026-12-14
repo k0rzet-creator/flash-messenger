@@ -236,6 +236,14 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 children: [
                   ListTile(
+                    leading: const Icon(Icons.devices_rounded),
+                    title: const Text('Активные сессии'),
+                    subtitle: const Text('Устройства с доступом к аккаунту'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => context.push('/settings/sessions'),
+                  ),
+                  const Divider(indent: 16, endIndent: 16),
+                  ListTile(
                     leading: const Icon(
                       Icons.logout_rounded,
                       color: FlashColors.red,
@@ -266,7 +274,7 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 28),
             const Center(
               child: Text(
-                'Flash для Android · 0.7.0',
+                'Flash для Android · 0.9.3',
                 style: TextStyle(color: FlashColors.textMuted, fontSize: 12),
               ),
             ),
