@@ -300,6 +300,11 @@
       0 0 60px -10px var(--accent-soft);
     transform-style: preserve-3d;
     transition: transform 0.6s cubic-bezier(0.2, 0.9, 0.3, 1);
+    /* Один стиль для всех макетов: одинаковый наклон и перспектива */
+    transform: rotateY(-10deg) rotateX(5deg) rotateZ(-1.5deg);
+  }
+  .screen-3d:hover {
+    transform: rotateY(-3deg) rotateX(1.5deg) rotateZ(0deg) scale(1.02);
   }
   .screen-3d::after {
     content: '';
@@ -311,11 +316,7 @@
   }
 
   .browser-3d {
-    width: 440px;
-    transform: rotateY(-12deg) rotateX(6deg) rotateZ(-2deg);
-  }
-  .browser-3d:hover {
-    transform: rotateY(-4deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
+    width: 460px;
   }
   .browser-bar {
     height: 40px;
@@ -345,92 +346,27 @@
   }
   .url-pill svg { opacity: 0.6; }
   .browser-body {
-    padding: 16px;
+    height: 340px;
+    background: #08080a;
     display: flex;
-    gap: 12px;
-    height: 320px;
-  }
-  .mini-sidebar {
-    width: 110px;
-    background: rgba(0,0,0,0.3);
-    border-radius: 12px;
-    padding: 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-  .mini-logo {
-    width: 30px; height: 30px;
-    border-radius: 9px;
-    background: var(--accent);
-    display: block; object-fit: cover;
-    box-shadow: 0 4px 12px var(--accent-soft);
-    margin-bottom: 4px;
-  }
-  .mini-chat {
-    height: 28px;
-    background: rgba(255,255,255,0.05);
-    border-radius: 8px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 0 8px;
-  }
-  .mini-chat.active { background: rgba(255,45,111,0.15); border: 1px solid rgba(255,45,111,0.3); }
-  .mini-avatar {
-    width: 16px; height: 16px;
-    border-radius: 50%;
-    background: var(--accent);
-    flex-shrink: 0;
-    opacity: 0.8;
-  }
-  .mini-avatar.alt { background: #0ea5e9; }
-  .mini-avatar.alt2 { background: #10b981; }
-  .mini-line { height: 4px; border-radius: 2px; background: rgba(255,255,255,0.12); flex: 1; }
-  .mini-chat-window {
-    flex: 1;
-    background: rgba(0,0,0,0.25);
-    border-radius: 12px;
-    display: flex;
-    flex-direction: column;
-    padding: 12px;
-    gap: 8px;
-  }
-  .mini-msg {
-    max-width: 75%;
-    height: 22px;
-    border-radius: 12px;
-    background: rgba(255,255,255,0.08);
-  }
-  .mini-msg.out {
-    background: var(--accent);
-    align-self: flex-end;
-    opacity: 0.85;
-    box-shadow: 0 2px 8px var(--accent-soft);
   }
 
   /* ============================================================
-     WINDOWS: ТОЧНАЯ КОПИЯ titlebar.html ИЗ ELECTRON-КЛИЕНТА
+     WINDOWS: РАМКА ОКНА В ТОМ ЖЕ СТИЛЕ, ЧТО И ОСТАЛЬНЫЕ МАКЕТЫ
      ============================================================ */
   .window-3d {
-    width: 480px;
-    transform: rotateY(14deg) rotateX(6deg) rotateZ(2deg);
-    background: #0f0f12;
+    width: 460px;
   }
-  .window-3d:hover {
-    transform: rotateY(6deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
-  }
-  /* .titlebar - 1:1 из titlebar.css */
   .win-titlebar {
-    height: 36px;
-    background: #0f0f12;
+    height: 40px;
+    background: rgba(255,255,255,0.04);
     display: flex;
     align-items: center;
     justify-content: space-between;
     padding: 0 8px 0 12px;
     user-select: none;
     flex-shrink: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
     position: relative;
   }
   .titlebar-left,
@@ -571,18 +507,25 @@
     position: relative;
   }
   .win-msg {
-    max-width: 72%;
-    height: 30px;
+    max-width: 78%;
+    width: fit-content;
+    padding: 8px 12px;
     border-radius: 14px;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.06);
+    background: #1a1a20;
+    color: var(--gray);
+    font-size: 11.5px;
+    line-height: 1.35;
+    align-self: flex-start;
+    border-bottom-left-radius: 4px;
   }
   .win-msg.out {
-    background: linear-gradient(135deg, var(--accent), var(--accent-h));
+    background: var(--accent);
+    color: var(--white);
+    font-weight: 600;
     align-self: flex-end;
-    opacity: 0.9;
+    border-bottom-left-radius: 14px;
+    border-bottom-right-radius: 4px;
     box-shadow: 0 4px 14px var(--accent-soft);
-    border-color: rgba(255,255,255,0.2);
   }
   .win-input-bar {
     position: absolute;
@@ -615,14 +558,10 @@
     height: 480px;
     padding: 10px;
     border-radius: 38px;
-    transform: rotateY(-10deg) rotateX(4deg) rotateZ(-2deg);
     box-shadow:
       0 40px 90px -20px rgba(0,0,0,0.95),
       0 0 0 2px rgba(255,45,111,0.15),
       0 0 80px -10px var(--accent-soft);
-  }
-  .phone-3d:hover {
-    transform: rotateY(-4deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
   }
   .phone-3d-screen {
     width: 100%; height: 100%;
@@ -719,13 +658,9 @@
 
   .terminal-3d {
     width: 460px;
-    transform: rotateY(-8deg) rotateX(5deg) rotateZ(-1deg);
-  }
-  .terminal-3d:hover {
-    transform: rotateY(-3deg) rotateX(2deg) rotateZ(0deg) scale(1.02);
   }
   .term-bar {
-    height: 38px;
+    height: 40px;
     background: rgba(255,255,255,0.04);
     border-bottom: 1px solid rgba(255,255,255,0.06);
     display: flex;
@@ -744,7 +679,7 @@
     font-family: 'Consolas', 'Courier New', monospace;
     font-size: 12.5px;
     line-height: 1.8;
-    height: 320px;
+    height: 340px;
     overflow: hidden;
   }
   .term-line { display: flex; gap: 8px; white-space: pre; }
@@ -893,19 +828,23 @@
             </div>
           </div>
           <div class="browser-body">
-            <div class="mini-sidebar">
-              <img class="mini-logo" src="/android-chrome-192x192.png" alt="" width="30" height="30">
-              <div class="mini-chat active"><div class="mini-avatar"></div><div class="mini-line"></div></div>
-              <div class="mini-chat"><div class="mini-avatar alt"></div><div class="mini-line"></div></div>
-              <div class="mini-chat"><div class="mini-avatar alt2"></div><div class="mini-line"></div></div>
-              <div class="mini-chat"><div class="mini-avatar"></div><div class="mini-line"></div></div>
+            <div class="win-sidebar">
+              <div class="win-search">Поиск...</div>
+              <div class="win-chat active"><div class="win-chat-av"></div><div class="win-chat-lines"><div class="win-line" style="width:70%;"></div><div class="win-line short"></div></div></div>
+              <div class="win-chat"><div class="win-chat-av b"></div><div class="win-chat-lines"><div class="win-line" style="width:60%;"></div><div class="win-line short"></div></div></div>
+              <div class="win-chat"><div class="win-chat-av c"></div><div class="win-chat-lines"><div class="win-line" style="width:80%;"></div><div class="win-line short"></div></div></div>
             </div>
-            <div class="mini-chat-window">
-              <div class="mini-msg" style="width:60%;"></div>
-              <div class="mini-msg out" style="width:55%;"></div>
-              <div class="mini-msg" style="width:70%;"></div>
-              <div class="mini-msg out" style="width:45%;"></div>
-              <div class="mini-msg" style="width:50%;"></div>
+            <div class="win-chat-area">
+              <div class="win-msg">Наконец-то 1.0!</div>
+              <div class="win-msg out">Поздравляю 🎉</div>
+              <div class="win-msg">Что дальше?</div>
+              <div class="win-msg out">Ещё много обновлений впереди</div>
+              <div class="win-input-bar">
+                <div class="win-input-field"></div>
+                <div class="win-send">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -918,7 +857,7 @@
     <div class="dl-platform">
       <div class="dl-content-text">
         <h2>Клиент для<br><span class="accent">Windows.</span></h2>
-        <p>Отдельное приложение с иконкой в трее, уведомлениями и собственной рамкой окна.</p>
+        <p>Отдельное приложение, а не просто вкладка браузера: живёт в трее, запускается вместе с Windows, показывает системные уведомления, а рамка окна подстраивается под оформление мессенджера.</p>
         <p id="release-version-win" class="release-info"></p>
         <div class="dl-actions">
           <a id="link-installer" class="dl-action" href="#" target="_blank" rel="noopener">Загрузка…</a>
@@ -986,10 +925,10 @@
               <div class="win-chat"><div class="win-chat-av c"></div><div class="win-chat-lines"><div class="win-line" style="width:80%;"></div><div class="win-line short"></div></div></div>
             </div>
             <div class="win-chat-area">
-              <div class="win-msg" style="width:65%;"></div>
-              <div class="win-msg out" style="width:55%;"></div>
-              <div class="win-msg" style="width:72%;"></div>
-              <div class="win-msg out" style="width:40%;"></div>
+              <div class="win-msg">Наконец-то 1.0!</div>
+              <div class="win-msg out">Поздравляю 🎉</div>
+              <div class="win-msg">Что дальше?</div>
+              <div class="win-msg out">Ещё много обновлений впереди</div>
               <div class="win-input-bar">
                 <div class="win-input-field"></div>
                 <div class="win-send">
@@ -1118,12 +1057,12 @@
 
   const DOWNLOADS = {
     installer: {
-      url: "https://flash-msg.site/flash-windows-intaller.exe",
+      url: "https://flash-msg.site/flash-windows-installer.exe",
       label: "Скачать .exe (Установщик)"
     },
     portable: {
-      url: "https://flash-msg.site/flash-windows-portable.zip",
-      label: "Скачать .zip (Портативная)"
+      url: "https://flash-msg.site/flash-windows-portable.exe",
+      label: "Скачать .exe (Портативный)"
     },
     apk: {
       url: "https://flash-msg.site/flash-andriod.apk",
@@ -1146,7 +1085,7 @@
       el.removeAttribute("aria-disabled");
     }
 
-    // Если в верстке осталась кнопка link-zip, скрываем её, так как портативная версия теперь в .zip
+    // Если в верстке осталась кнопка link-zip, скрываем её: портативная версия теперь одним .exe
     const zipEl = document.getElementById("link-zip");
     if (zipEl) {
       zipEl.style.display = "none";
