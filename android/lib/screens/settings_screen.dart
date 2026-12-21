@@ -10,6 +10,7 @@ import '../state/appearance_controller.dart';
 import '../state/presence.dart';
 import '../widgets/connection_badge.dart';
 import '../widgets/user_avatar.dart';
+import 'privacy_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key, this.embedded = false});
@@ -227,6 +228,20 @@ class SettingsScreen extends ConsumerWidget {
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.go('/servers'),
                   ),
+                  const Divider(indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.privacy_tip_outlined),
+                    title: const Text('Политика конфиденциальности'),
+                    subtitle: const Text('Политика этого сервера'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: profile == null
+                        ? null
+                        : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => PrivacyScreen(profile: profile),
+                            ),
+                          ),
+                  ),
                 ],
               ),
             ),
@@ -274,18 +289,11 @@ class SettingsScreen extends ConsumerWidget {
             const SizedBox(height: 28),
             const Center(
               child: Text(
-                'Flash для Android · 0.9.3',
+                'Flash для Android · 1.0',
                 style: TextStyle(color: FlashColors.textMuted, fontSize: 12),
               ),
             ),
-            const SizedBox(height: 6),
-            const Center(
-              child: Text(
-                'Профиль, файлы, стикеры и оформление',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: FlashColors.textMuted, fontSize: 11),
-              ),
-            ),
+            const SizedBox(height: 20),
           ],
         ),
       ),

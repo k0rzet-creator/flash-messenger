@@ -9,6 +9,7 @@ import '../core/errors.dart';
 import '../models/chat.dart';
 import '../models/chat_info.dart';
 import '../models/message.dart';
+import '../models/privacy_policy.dart';
 import '../models/server_profile.dart';
 import '../models/sticker.dart';
 import '../models/user.dart';
@@ -92,6 +93,15 @@ class ApiClient {
       return ServerInfo.fromJson(data.cast<String, dynamic>());
     }
     throw const ApiException('Сервер вернул неожиданный ответ');
+  });
+
+  Future<PrivacyPolicy> privacy() => _guard(() async {
+    final response = await _dio.get('/api/privacy');
+    final data = response.data;
+    if (data is Map) {
+      return PrivacyPolicy.fromJson(data.cast<String, dynamic>());
+    }
+    throw const ApiException('Сервер не вернул политику конфиденциальности');
   });
 
   Future<String> connect() => _guard(() async {

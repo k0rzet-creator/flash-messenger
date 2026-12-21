@@ -121,7 +121,7 @@ export function ChatPane() {
 
     function openMessageMenu(e: React.MouseEvent, message: DecryptedMessage) {
         const isMine = message.sender_id === user?.id;
-        const isAdmin = chat!.type !== "direct" && chat!.role === "admin";
+        const isAdmin = chat!.type !== "direct" && chat!.type !== "saved" && chat!.role === "admin";
         const items: MenuEntry[] = [
             {
                 label: "Ответить",

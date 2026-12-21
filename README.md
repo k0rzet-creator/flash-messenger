@@ -7,13 +7,15 @@
 An open-source messenger with its own servers and clients.  
 No ads. No tracking. Just you and your contacts.
 
+**Release 1.0** — the first stable version after six months of development. There is still a lot ahead.
+
 <br>
 
 [![License: MPL 2.0](https://img.shields.io/badge/License-MPL%202.0-brightgreen.svg?style=for-the-badge)](./LICENSE)
 [![Node.js](https://img.shields.io/badge/Node.js-20+-ff2d6f?style=for-the-badge&logo=node.js&logoColor=white)](https://nodejs.org)
 [![Electron](https://img.shields.io/badge/Electron-32+-ff2d6f?style=for-the-badge&logo=electron&logoColor=white)](https://electronjs.org)
 [![Flutter](https://img.shields.io/badge/Flutter-3.0+-ff2d6f?style=for-the-badge&logo=flutter&logoColor=white)](https://flutter.dev)
-[![Version](https://img.shields.io/badge/Version-0.9.3-ff2d6f?style=for-the-badge)](../../releases)
+[![Version](https://img.shields.io/badge/Version-1.0-ff2d6f?style=for-the-badge)](../../releases)
 
 </div>
 
@@ -25,7 +27,7 @@ No ads. No tracking. Just you and your contacts.
 
 There are no corporations reading your messages. No algorithms tracking your interests. Just code, a server, and you.
 
-> **We don't store your data. We don't sell your data. We don't know who you are.**
+> **We don't sell your data and don't show ads.** Message text is encrypted on your device, but chat keys are stored on the server — so a self-hosted server is the only way to keep full control. See the privacy policy for details.
 
 ---
 
@@ -114,6 +116,7 @@ There are no corporations reading your messages. No algorithms tracking your int
 flash-messenger/
 ├── server/                  # Server (Node.js)
 │   ├── server.js
+│   ├── privacy.json         # Server privacy policy (shown at /privacy)
 │   ├── server.json.example  # Config template
 │   └── public/              # Static files (web client, landing)
 │       ├── index.html
@@ -202,6 +205,18 @@ Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../r
 
 ---
 
+## Privacy policy
+
+Every server serves its own privacy policy — the client shows the policy of the server you are connected to, not a hardcoded page:
+
+- `GET /privacy` — human-readable Russian page rendered from `server/privacy.json`
+- `GET /api/privacy` — the same policy as JSON (used by the Android app and web client)
+- `GET /api/server-info` — includes `privacy_url`
+
+A server owner can override `operator`, `contact`, `intro` or the whole `sections` list via the `privacy` block in `server.json`. `FLASH_PRIVACY=/path/to/privacy.json` points to a custom policy file.
+
+---
+
 ## Roadmap
 
 - [x] Node.js server
@@ -223,7 +238,10 @@ Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../r
 - [x] Name styles and custom status
 - [x] Custom Android wallpapers
 - [x] Animated first-launch splash
-- [ ] Video calls (WebRTC)
+- [x] Video calls (WebRTC)
+- [x] Session manager (view and revoke devices)
+- [x] Global search (chats, people, groups, channels)
+- [x] Server privacy policy page and API
 - [ ] Linux / macOS clients
 - [ ] E2EE (Signal Protocol)
 

@@ -281,6 +281,7 @@ export function Sidebar() {
                     )}
                     {ordered.map((chat) => {
                         const isDirect = chat.type === "direct";
+                        const isSaved = chat.type === "saved";
                         const isOnline = isDirect && !!chat.other_user && !!online[chat.other_user.id];
                         const title = chatTitle(chat);
                         return (
@@ -332,10 +333,12 @@ export function Sidebar() {
                                             ? isOnline
                                                 ? "в сети"
                                                 : "не в сети"
-                                            : chat.type === "channel"
-                                              ? "Канал"
-                                              : "Группа"}
-                                        {chat.role === "admin" && chat.type !== "direct" ? " · админ" : ""}
+                                            : isSaved
+                                              ? "Сохранённые сообщения"
+                                              : chat.type === "channel"
+                                                ? "Канал"
+                                                : "Группа"}
+                                        {!isSaved && chat.role === "admin" && chat.type !== "direct" ? " · админ" : ""}
                                     </span>
                                 </span>
                                 {!isDirect && (

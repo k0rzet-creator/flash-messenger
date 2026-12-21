@@ -415,7 +415,9 @@ class _ChatTile extends ConsumerWidget {
                             ),
                           ),
                         ),
-                        if (chat.type != 'direct' && chat.role == 'admin')
+                        if (!chat.isSaved &&
+                            chat.type != 'direct' &&
+                            chat.role == 'admin')
                           const Text(
                             'админ',
                             style: TextStyle(

@@ -369,7 +369,19 @@ export function AuthScreen() {
                     )}
 
                     <p className="form-hint" style={{ textAlign: "center" }}>
-                        Нажимая кнопку, ты соглашаешься с правилами сервера.
+                        Нажимая кнопку, ты соглашаешься с{" "}
+                        {activeServer ? (
+                            <a
+                                href={`${normalizeServerAddress(activeServer.address)}/privacy`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                            >
+                                политикой конфиденциальности этого сервера
+                            </a>
+                        ) : (
+                            "политикой конфиденциальности сервера"
+                        )}
+                        .
                     </p>
                 </form>
             </main>

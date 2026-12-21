@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Flash - мессенджер нового поколения</title>
-<meta name="description" content="Flash - мессенджер нового поколения. Открытый код, AES-256-GCM, ноль трекеров.">
+<title>Flash — открытый мессенджер. Релиз 1.0</title>
+<meta name="description" content="Flash — открытый мессенджер с личными чатами, группами, каналами, звонками и голосовыми. Релиз 1.0. Android, веб и Windows.">
 <meta name="theme-color" content="#ff2d6f">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -221,6 +221,22 @@
     .marquee-track, .pulse, .visual-glow, .lock-circle, .lock-circle::before, .lock-icon { animation: none !important; }
     html { scroll-behavior: auto; }
   }
+
+  /* БЛОК РЕЛИЗА */
+  .release-section { padding-top: 40px; padding-bottom: 20px; }
+  .release-card { position: relative; overflow: hidden; background: linear-gradient(160deg, #17131a 0%, var(--bg-soft) 55%); border: 1px solid rgba(255,45,111,0.22); border-radius: 32px; padding: 64px 60px; }
+  .release-card::before { content: ''; position: absolute; top: -160px; right: -120px; width: 420px; height: 420px; background: radial-gradient(circle, rgba(255,45,111,0.16), transparent 65%); pointer-events: none; }
+  .release-card h2 { position: relative; font-size: clamp(34px, 4.6vw, 62px); font-weight: 900; line-height: 1.02; letter-spacing: -0.03em; margin-bottom: 22px; }
+  .release-card h2 .accent { color: var(--accent); }
+  .release-card p { position: relative; color: var(--gray); font-size: 16.5px; line-height: 1.7; max-width: 720px; margin-bottom: 14px; }
+  .release-card p strong { color: var(--white); font-weight: 600; }
+  .release-meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; position: relative; }
+  .release-meta span { padding: 7px 14px; border-radius: 100px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); color: var(--gray); font-size: 13px; }
+  .release-meta a { padding: 7px 16px; border-radius: 100px; background: var(--accent); color: var(--white); text-decoration: none; font-size: 13px; font-weight: 700; }
+  @media (max-width: 760px) {
+    .release-card { padding: 36px 24px; border-radius: 24px; }
+    .release-card p { font-size: 15.5px; }
+  }
 </style>
 </head>
 <body>
@@ -234,6 +250,7 @@
     Flash
   </a>
   <ul class="nav-links">
+    <li><a href="#release">Релиз 1.0</a></li>
     <li><a href="#features">Возможности</a></li>
     <li><a href="#security">Безопасность</a></li>
     <li><a href="download.html">Скачать</a></li>
@@ -244,12 +261,12 @@
 
 <header class="hero">
   <div class="hero-content">
-    <div class="hero-eyebrow"><span class="pulse"></span> Открытый исходный код</div>
-    <h1>Просто.<br>Быстро.<br><span class="accent">Надёжно.</span></h1>
-    <p class="hero-sub"><strong>Flash</strong> - мессенджер нового поколения. Открытый код, <strong>AES-256-GCM</strong>, минимум зависимостей.</p>
+    <div class="hero-eyebrow"><span class="pulse"></span> Релиз 1.0 · декабрь 2026</div>
+    <h1>Мессенджер,<br>который мы<br><span class="accent">сделали сами.</span></h1>
+    <p class="hero-sub"><strong>Flash</strong> — открытый мессенджер. Полгода разработки, и вот вышла первая стабильная версия: личные чаты, группы, каналы, звонки, голосовые и кружки. Пользуйтесь официальным сервером или поднимите свой.</p>
     <div class="hero-actions">
-      <a href="download.html" class="btn-primary">Скачать бесплатно →</a>
-      <a href="#features" class="btn-ghost">Как это работает?</a>
+      <a href="download.html" class="btn-primary">Скачать 1.0 →</a>
+      <a href="#release" class="btn-ghost">Что нового?</a>
     </div>
   </div>
   <div class="hero-visual">
@@ -263,14 +280,14 @@
           </div>
           <div>
             <div class="phone-chat-name">Flash</div>
-            <div class="phone-chat-status">AES-256-GCM</div>
+            <div class="phone-chat-status">в сети</div>
           </div>
         </div>
         <div class="phone-chat-body">
-          <div class="phone-msg in">Уже поставил Flash?</div>
-          <div class="phone-msg out">Да, летает быстро</div>
-          <div class="phone-msg in">Шифрование есть?</div>
-          <div class="phone-msg out">AES-256-GCM, текст шифруется на устройстве</div>
+          <div class="phone-msg in">Наконец-то 1.0!</div>
+          <div class="phone-msg out">Поздравляю 🎉</div>
+          <div class="phone-msg in">Что дальше?</div>
+          <div class="phone-msg out">Ещё много обновлений впереди</div>
         </div>
         <div class="phone-input-bar">
           <div class="phone-input-field"></div>
@@ -285,17 +302,34 @@
 
 <div class="marquee">
   <div class="marquee-track">
-    <span>ОТКРЫТЫЙ ИСХОДНЫЙ КОД</span><span class="accent">AES-256-GCM</span><span>СВОИ СЕРВЕРА</span><span class="accent">БЕЗ РЕКЛАМЫ</span>
-    <span>ОТКРЫТЫЙ ИСХОДНЫЙ КОД</span><span class="accent">AES-256-GCM</span><span>СВОИ СЕРВЕРА</span><span class="accent">БЕЗ РЕКЛАМЫ</span>
+    <span>ОТКРЫТЫЙ КОД</span><span class="accent">РЕЛИЗ 1.0</span><span>СВОИ СЕРВЕРА</span><span class="accent">БЕЗ РЕКЛАМЫ</span>
+    <span>ЛИЧНЫЕ ЧАТЫ</span><span class="accent">ГРУППЫ И КАНАЛЫ</span><span>ЗВОНКИ</span><span class="accent">ГОЛОСОВЫЕ</span>
+    <span>ОТКРЫТЫЙ КОД</span><span class="accent">РЕЛИЗ 1.0</span><span>СВОИ СЕРВЕРА</span><span class="accent">БЕЗ РЕКЛАМЫ</span>
+    <span>ЛИЧНЫЕ ЧАТЫ</span><span class="accent">ГРУППЫ И КАНАЛЫ</span><span>ЗВОНКИ</span><span class="accent">ГОЛОСОВЫЕ</span>
   </div>
 </div>
 
 <div class="stats-bar">
-  <div class="stat"><div class="stat-num">256-bit</div><div class="stat-label">AES-GCM</div></div>
-  <div class="stat"><div class="stat-num accent">100%</div><div class="stat-label">Открытый код</div></div>
-  <div class="stat"><div class="stat-num">0</div><div class="stat-label">Трекеров</div></div>
+  <div class="stat"><div class="stat-num accent">1.0</div><div class="stat-label">Версия релиза</div></div>
+  <div class="stat"><div class="stat-num">3</div><div class="stat-label">Платформы</div></div>
+  <div class="stat"><div class="stat-num">0</div><div class="stat-label">Рекламы</div></div>
   <div class="stat"><div class="stat-num accent">∞</div><div class="stat-label">Своих серверов</div></div>
 </div>
+
+<section id="release" class="release-section">
+  <div class="release-card">
+    <div class="section-tag">Релиз 1.0</div>
+    <h2>Наконец-то <span class="accent">1.0</span></h2>
+    <p>Спустя полгода разработки Flash дорос до первой стабильной версии. За это время появились группы и каналы, голосовые сообщения, кружки, аудио- и видеозвонки, стили имён, обои, «Избранное», поиск по переписке и ещё много мелочей, из которых и складывается нормальный мессенджер.</p>
+    <p><strong>Но впереди ещё много обновлений.</strong> Мы продолжаем работать над связью, удобством и тем, что пока просится под капот. Спасибо, что пользуетесь Flash и помогаете находить ошибки.</p>
+    <div class="release-meta">
+      <a href="download.html">Скачать 1.0</a>
+      <span>Android</span>
+      <span>Веб</span>
+      <span>Windows</span>
+    </div>
+  </div>
+</section>
 
 <section id="features">
   <div class="section-header">
@@ -303,12 +337,12 @@
     <h2 class="section-title">Всё, что нужно.<br><span class="dim">Ничего лишнего.</span></h2>
   </div>
   <div class="features">
-    <div class="feature"><div class="feature-num">01</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></div><h3>Открытый код</h3><p>Каждая строка доступна для проверки. <strong>Подними свой сервер</strong> или собери клиент.</p></div>
-    <div class="feature"><div class="feature-num">02</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Шифрование AES-256-GCM</h3><p>Текст сообщений шифруется <strong>на твоём устройстве</strong> перед отправкой. Сервер хранит только шифротекст.</p></div>
-    <div class="feature"><div class="feature-num">03</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></div><h3>Мгновенная доставка</h3><p>Сообщения доставляются <strong>в реальном времени</strong> через WebSocket.</p></div>
-    <div class="feature"><div class="feature-num">04</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Свои сервера</h3><p>Разверни сервер на своём железе. Приглашай только своих.</p></div>
-    <div class="feature"><div class="feature-num">05</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg></div><h3>Без рекламы</h3><p>Никакой рекламы и трекеров. Только <strong>ты и твои собеседники</strong>.</p></div>
-    <div class="feature"><div class="feature-num">06</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg></div><h3>Кроссплатформенность</h3><p>Windows, Android, веб. <strong>Один аккаунт</strong> - все устройства.</p></div>
+    <div class="feature"><div class="feature-num">01</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6"/><path d="m8 6-6 6 6 6"/></svg></div><h3>Чаты, группы и каналы</h3><p>Общайтесь один на один, собирайте группы и ведите каналы. <strong>Всё в одном приложении</strong>, без переключений между программами.</p></div>
+    <div class="feature"><div class="feature-num">02</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="3"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div><h3>Звонки и голосовые</h3><p>Аудио- и видеозвонки, голосовые сообщения и видеокружки. <strong>Связь не срывается</strong>, если интернет на пару секунд пропал.</p></div>
+    <div class="feature"><div class="feature-num">03</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/></svg></div><h3>Быстрая доставка</h3><p>Сообщения приходят <strong>сразу</strong>, без обновления страницы. Индикатор «печатает» и статусы прочтения на месте.</p></div>
+    <div class="feature"><div class="feature-num">04</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></div><h3>Свои сервера</h3><p>Поднимите сервер на своём железе или пользуйтесь официальным. <strong>Аккаунты и данные</strong> остаются под вашим контролем.</p></div>
+    <div class="feature"><div class="feature-num">05</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M4.93 4.93l14.14 14.14"/></svg></div><h3>Без рекламы</h3><p>Никаких баннеров, трекеров и продажи данных. Проект живёт <strong>на энтузиазме</strong>, а не на рекламе.</p></div>
+    <div class="feature"><div class="feature-num">06</div><div class="feature-icon"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg></div><h3>Android, веб и Windows</h3><p>Один аккаунт и общая история на всех устройствах. <strong>Начните в браузере</strong>, продолжите с телефона.</p></div>
   </div>
 </section>
 
@@ -316,13 +350,13 @@
   <div class="security">
     <div class="security-content">
       <div class="section-tag">Безопасность</div>
-      <h2>Твоя переписка -<br><span class="accent">под твоим контролем.</span></h2>
-      <p>Текст сообщений шифруется <strong>на твоём устройстве</strong> алгоритмом AES-256-GCM. Ключи чата хранятся на сервере - для максимальной приватности подними <strong>свой сервер</strong>.</p>
+      <h2>Шифруем текст.<br><span class="accent">О ключах — честно.</span></h2>
+      <p>Текст сообщений шифруется <strong>на вашем устройстве</strong> алгоритмом AES-256-GCM, на сервер уходит только шифротекст. Но ключи чатов хранятся на сервере, чтобы историю можно было открыть на новом устройстве. Это не сквозное шифрование: владелец сервера технически может прочитать переписку. Если это для вас важно — <strong>поднимите свой сервер</strong>.</p>
       <ul class="security-list">
-        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>AES-256-GCM</strong><span>Шифрование текста на клиенте</span></div></li>
-        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Свой сервер</strong><span>Ты решаешь, где хранятся данные</span></div></li>
-        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Без рекламы</strong><span>Никаких баннеров и сбора данных</span></div></li>
-        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Открытый код</strong><span>Весь код открыт - проверь сам</span></div></li>
+        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Текст — на устройстве</strong><span>Сервер хранит шифротекст, а не открытые сообщения</span></div></li>
+        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Ключи — на сервере</strong><span>Поэтому полностью доверять стоит только своему серверу</span></div></li>
+        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Свой сервер</strong><span>Вы сами решаете, где хранятся данные и кто к ним имеет доступ</span></div></li>
+        <li><div class="check"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg></div><div><strong>Открытый код</strong><span>Сервер, веб-клиент и Android-приложение можно проверить</span></div></li>
       </ul>
     </div>
     <div class="security-visual">
@@ -337,8 +371,8 @@
   <div class="download-inner">
     <div class="download-header">
       <div class="section-tag">Установка</div>
-      <h2>Попробуй <span class="accent">Flash</span><br>прямо сейчас.</h2>
-      <p>Веб-версия, Windows и Android. Исходный код - открыт. <strong>Бесплатно и навсегда.</strong></p>
+      <h2>Попробовать <span class="accent">Flash</span><br>можно прямо сейчас.</h2>
+      <p>Версия 1.0 для Android, Windows и браузера. Исходный код открыт — <strong>бесплатно и без рекламы</strong>.</p>
     </div>
     <div class="download-actions">
       <a href="download.html" class="btn-primary">Скачать Flash →</a>
@@ -351,7 +385,7 @@
   <div class="footer-grid">
     <div>
       <div class="footer-brand"><img class="footer-brand-logo" src="/android-chrome-192x192.png" alt="" width="26" height="26">Flash</div>
-      <p class="footer-desc">Мессенджер нового поколения. Открытый код, AES-256-GCM, свои сервера.</p>
+      <p class="footer-desc">Открытый мессенджер для Android, веба и Windows. Свой сервер — не проблема.</p>
     </div>
     <div class="footer-col">
       <h4>Продукт</h4>
@@ -365,7 +399,7 @@
       <h4>Открытость</h4>
       <ul>
         <li><a href="https://github.com/k0rzet-creator/flash-messenger" target="_blank">Исходный код</a></li>
-        <li><a href="support.html#privacy">Политика конфиденциальности</a></li>
+        <li><a href="/privacy">Политика конфиденциальности</a></li>
         <li><a href="support.html#delete">Удаление аккаунта</a></li>
       </ul>
     </div>
@@ -378,7 +412,7 @@
     </div>
   </div>
   <div class="footer-bottom">
-    <div>© 2026 Flash Messenger. GPL 2.0 License.</div>
+    <div>© 2026 Flash Messenger. MPL 2.0 License.</div>
     <div>BY <span class="by">K0RZET</span></div>
   </div>
 </footer>

@@ -8,6 +8,7 @@ import '../services/api_client.dart';
 import '../state/app_controller.dart';
 import '../widgets/error_box.dart';
 import '../widgets/flash_logo.dart';
+import 'privacy_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -35,6 +36,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     _username.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  void _openPrivacy() {
+    final profile = ref.read(appControllerProvider).value?.activeProfile;
+    if (profile == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrivacyScreen(profile: profile),
+      ),
+    );
   }
 
   Future<void> _submit() async {
@@ -214,6 +225,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               ? null
                               : () => context.go('/register'),
                           child: const Text('Нет аккаунта? Зарегистрироваться'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _busy ? null : _openPrivacy,
+                          icon: const Icon(Icons.privacy_tip_outlined, size: 18),
+                          label: const Text(
+                            'Политика конфиденциальности сервера',
+                          ),
                         ),
                         TextButton(
                           onPressed: _busy

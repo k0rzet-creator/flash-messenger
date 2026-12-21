@@ -8,6 +8,7 @@ import '../services/api_client.dart';
 import '../state/app_controller.dart';
 import '../widgets/error_box.dart';
 import '../widgets/flash_logo.dart';
+import 'privacy_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -23,7 +24,18 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirm = TextEditingController();
   bool _busy = false;
   bool _obscure = true;
+  bool _accepted = false;
   String? _error;
+
+  void _openPrivacy() {
+    final profile = ref.read(appControllerProvider).value?.activeProfile;
+    if (profile == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PrivacyScreen(profile: profile),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -58,6 +70,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     }
     if (password != confirm) {
       setState(() => _error = 'Пароли не совпадают');
+      return;
+    }
+    if (!_accepted) {
+      setState(
+        () => _error =
+            'Чтобы зарегистрироваться, примите политику конфиденциальности сервера',
+      );
       return;
     }
 
@@ -228,7 +247,67 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           const SizedBox(height: 14),
                           ErrorBox(message: _error!),
                         ],
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 14),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: Checkbox(
+                                value: _accepted,
+                                onChanged: _busy
+                                    ? null
+                                    : (value) => setState(
+                                        () => _accepted = value ?? false,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Wrap(
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'Я принимаю',
+                                      style: TextStyle(
+                                        color: FlashColors.textSecondary,
+                                        fontSize: 13,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                    TextButton(
+                                      onPressed: _busy ? null : _openPrivacy,
+                                      style: TextButton.styleFrom(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                        ),
+                                        minimumSize: const Size(0, 28),
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
+                                      child: const Text(
+                                        'политику конфиденциальности',
+                                        style: TextStyle(fontSize: 13),
+                                      ),
+                                    ),
+                                    const Text(
+                                      'этого сервера',
+                                      style: TextStyle(
+                                        color: FlashColors.textSecondary,
+                                        fontSize: 13,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
                         FilledButton(
                           onPressed: _busy ? null : _submit,
                           child: _busy

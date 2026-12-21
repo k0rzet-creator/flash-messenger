@@ -568,9 +568,8 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                         <BrandLogo size={42} />
                         Flash Messenger
                     </div>
-                    <span>Веб-клиент 2.0 · React + Vite</span>
-                    <span>Сообщения шифруются AES-256-GCM на устройстве.</span>
-                    <span>Сделано с уважением к приватности. Без рекламы и трекеров.</span>
+                    <span>Версия 1.0</span>
+                    <span>Открытый мессенджер. Без рекламы и трекеров.</span>
                     <hr className="divider" />
                     <div className="danger-zone">
                         <h5>Опасная зона</h5>

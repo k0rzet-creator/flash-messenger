@@ -503,13 +503,116 @@ async function verifyRecaptcha(token, expectedAction) {
 // ============================================
 // АВТОРИЗАЦИЯ
 // ============================================
+// ПОЛИТИКА КОНФИДЕНЦИАЛЬНОСТИ СЕРВЕРА
+// Каждый сервер отдаёт свою политику из privacy.json. Владелец сервера может
+// переопределить operator/contact/intro/url через блок "privacy" в server.json.
+// ============================================
+const PRIVACY_PATH = process.env.FLASH_PRIVACY || path.join(__dirname, "privacy.json");
+
+function getPrivacy() {
+    let data = {};
+    try {
+        data = JSON.parse(fs.readFileSync(PRIVACY_PATH, "utf-8"));
+    } catch (e) {
+        logWarn("privacy.json не найден или повреждён: " + e.message);
+        data = {
+            title: "Политика конфиденциальности",
+            updated: "",
+            intro: "Политика конфиденциальности этого сервера пока не заполнена. Обратитесь к его владельцу.",
+            sections: []
+        };
+    }
+    const override = CONFIG.privacy && typeof CONFIG.privacy === "object" ? CONFIG.privacy : {};
+    return {
+        ...data,
+        ...override,
+        operator: override.operator || data.operator || CONFIG.server_name || "Владелец сервера Flash",
+        contact: override.contact || data.contact || "",
+        sections: Array.isArray(override.sections) ? override.sections : (Array.isArray(data.sections) ? data.sections : [])
+    };
+}
+
+function publicBaseUrl(req) {
+    if (CONFIG.public_url) return String(CONFIG.public_url).replace(/\/+$/, "");
+    const host = req.get("host") || "";
+    let proto = String(req.headers["x-forwarded-proto"] || "").split(",")[0].trim() || req.protocol || "http";
+    // За nginx запрос приходит по http, поэтому для домена без порта считаем схему https.
+    const local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i.test(host);
+    if (proto === "http" && !local && !/:\d+$/.test(host)) proto = "https";
+    return `${proto}://${host}`.replace(/\/+$/, "");
+}
+
+function escapeHtml(value) {
+    return String(value == null ? "" : value).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[c]));
+}
+
+function renderPrivacyHtml(policy, url) {
+    const sections = policy.sections.map((section) => {
+        const paragraphs = (section.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join("");
+        const bullets = (section.bullets || []).length
+            ? `<ul>${section.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>`
+            : "";
+        return `<section><h2>${escapeHtml(section.title)}</h2>${paragraphs}${bullets}</section>`;
+    }).join("");
+    return `<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(policy.title)}</title>
+<meta name="description" content="Политика конфиденциальности сервера ${escapeHtml(policy.operator)}">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#08080a;color:#e9e9ef;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;line-height:1.65;padding:32px 16px}
+main{max-width:780px;margin:0 auto;background:#0f0f12;border:1px solid #1c1c24;border-radius:16px;padding:40px}
+h1{font-size:30px;line-height:1.2;margin-bottom:8px}
+.meta{color:#8b8b96;font-size:13px;margin-bottom:24px}
+.intro{color:#c9c9d2;margin-bottom:28px}
+section{margin-top:28px}
+h2{font-size:20px;margin-bottom:10px;color:#fff}
+p{margin-bottom:12px;color:#c9c9d2}
+ul{margin:0 0 12px 20px;color:#c9c9d2}
+li{margin-bottom:7px}
+a{color:#ff2d6f}
+.back{display:inline-block;margin-top:32px;color:#8b8b96;text-decoration:none;font-size:14px}
+@media(max-width:600px){main{padding:24px 18px}h1{font-size:24px}}
+</style>
+</head>
+<body>
+<main>
+<h1>${escapeHtml(policy.title)}</h1>
+<div class="meta">Обновлено: ${escapeHtml(policy.updated || "—")} · Сервер: ${escapeHtml(policy.operator)}</div>
+<p class="intro">${escapeHtml(policy.intro)}</p>
+${sections}
+${policy.contact ? `<section><h2>Контакты</h2><p>${escapeHtml(policy.contact)}</p></section>` : ""}
+<a class="back" href="/">← На главную</a>
+</main>
+</body>
+</html>`;
+}
+
+app.get("/privacy.html", (req, res) => res.redirect(301, "/privacy"));
+app.get("/privacy", (req, res) => {
+    const policy = getPrivacy();
+    res.setHeader("Cache-Control", "no-store");
+    res.type("html").send(renderPrivacyHtml(policy, publicBaseUrl(req) + "/privacy"));
+});
+app.get("/api/privacy", (req, res) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ ...getPrivacy(), url: publicBaseUrl(req) + "/privacy" });
+});
+
+// ============================================
 app.get("/api/vapid-public-key", (req, res) => res.json({ public_key: CONFIG.vapid_public_key || null }));
 app.get("/api/server-info", (req, res) => res.json({
     name: CONFIG.server_name || "Flash",
     password_required: SERVER_PASSWORD.length > 0,
     registration_open: REGISTRATION_OPEN,
     captcha_enabled: CAPTCHA_ENABLED,
-    captcha_site_key: CAPTCHA_ENABLED ? CONFIG.recaptcha_site_key : null
+    captcha_site_key: CAPTCHA_ENABLED ? CONFIG.recaptcha_site_key : null,
+    privacy_url: publicBaseUrl(req) + "/privacy"
 }));
 
 app.post("/api/connect", rateLimitMiddleware("connect", 30, 60000), (req, res) => {
