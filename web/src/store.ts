@@ -287,6 +287,12 @@ export function applyPersonalization(p: Personalization) {
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) meta.setAttribute("content", p.theme === "light" ? "#f3f3f7" : "#08080a");
+
+    // Windows-клиент: рамка окна подстраивается под тему и акцент из персонализации.
+    const flashApp = (
+        window as unknown as { flashApp?: { setTheme?: (theme: { accent: string; theme: string }) => void } }
+    ).flashApp;
+    flashApp?.setTheme?.({ accent: p.accent, theme: p.theme });
 }
 
 const initialState = initialServers();

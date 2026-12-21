@@ -6,10 +6,21 @@
     -webkit-font-smoothing: antialiased;
 }
 
+:root {
+    --tb-bg: #0c0c10;
+    --tb-content: #08080a;
+    --tb-fg: #ffffff;
+    --tb-muted: #8b8b96;
+    --tb-border: rgba(255, 255, 255, 0.04);
+    --tb-hover: rgba(255, 255, 255, 0.06);
+    --tb-active: rgba(255, 255, 255, 0.1);
+    --tb-accent: #ff2d6f;
+}
+
 html, body {
     height: 100%;
-    background: #0f0f12;
-    color: #ffffff;
+    background: var(--tb-content);
+    color: var(--tb-fg);
     overflow: hidden;
 }
 
@@ -23,7 +34,7 @@ body {
    ============================================================ */
 .titlebar {
     height: 36px;
-    background: #0c0c10;
+    background: var(--tb-bg);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -31,7 +42,8 @@ body {
     -webkit-app-region: drag;
     user-select: none;
     flex-shrink: 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+    border-bottom: 1px solid var(--tb-border);
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
 }
 
 .titlebar-left,
@@ -55,18 +67,19 @@ body {
 .logo-mark {
     width: 18px;
     height: 18px;
-    background: #ff2d6f;
+    background: var(--tb-accent);
     border-radius: 5px;
     display: flex;
     align-items: center;
     justify-content: center;
+    transition: background 0.2s;
 }
 
 .app-title {
     font-size: 12.5px;
     font-weight: 800;
     letter-spacing: 0.2px;
-    color: #ffffff;
+    color: var(--tb-fg);
 }
 
 /* ============================================================
@@ -78,7 +91,7 @@ body {
     border-radius: 6px;
     background: transparent;
     border: none;
-    color: #8b8b96;
+    color: var(--tb-muted);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -89,12 +102,12 @@ body {
 }
 
 .nav-btn:hover:not(:disabled) {
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
+    background: var(--tb-hover);
+    color: var(--tb-fg);
 }
 
 .nav-btn:active:not(:disabled) {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--tb-active);
     transform: scale(0.92);
 }
 
@@ -112,7 +125,7 @@ body {
     border-radius: 6px;
     background: transparent;
     border: none;
-    color: #8b8b96;
+    color: var(--tb-muted);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -123,12 +136,12 @@ body {
 }
 
 .win-btn:hover {
-    background: rgba(255, 255, 255, 0.06);
-    color: #ffffff;
+    background: var(--tb-hover);
+    color: var(--tb-fg);
 }
 
 .win-btn:active {
-    background: rgba(255, 255, 255, 0.1);
+    background: var(--tb-active);
 }
 
 .win-btn-close:hover {
@@ -147,7 +160,7 @@ body {
     flex: 1;
     position: relative;
     overflow: hidden;
-    background: #08080a;
+    background: var(--tb-content);
 }
 
 webview {
@@ -155,5 +168,5 @@ webview {
     height: 100%;
     border: none;
     display: flex;
-    background: #08080a;
+    background: var(--tb-content);
 }

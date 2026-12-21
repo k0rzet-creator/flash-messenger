@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useStore } from "../store";
 import { useUi } from "../uiStore";
 import { BrandLogo, Icon } from "../components/Icons";
@@ -41,7 +41,7 @@ const WALLPAPERS = [
     { id: "graphite", label: "Графит", value: "#151515" },
 ];
 
-const TABS = [
+const BASE_TABS = [
     { id: "profile", label: "Профиль", icon: "user" },
     { id: "appearance", label: "Оформление", icon: "palette" },
     { id: "sessions", label: "Сессии", icon: "server" },
@@ -49,7 +49,28 @@ const TABS = [
     { id: "about", label: "О приложении", icon: "info" },
 ] as const;
 
-type TabId = (typeof TABS)[number]["id"];
+type TabId = (typeof BASE_TABS)[number]["id"] | "desktop";
+
+type DesktopSettings = {
+    launch_at_login: boolean;
+    start_minimized: boolean;
+    close_to_tray: boolean;
+    notifications: boolean;
+    frame_follows_theme: boolean;
+};
+
+type FlashDesktop = {
+    isElectron?: boolean;
+    platform?: string;
+    getDesktopSettings?: () => Promise<DesktopSettings>;
+    setDesktopSettings?: (patch: Partial<DesktopSettings>) => Promise<DesktopSettings>;
+    onDesktopSettings?: (callback: (settings: DesktopSettings) => void) => () => void;
+};
+
+function getFlashDesktop(): FlashDesktop | null {
+    const f = (window as unknown as { flashApp?: FlashDesktop }).flashApp;
+    return f && f.isElectron && f.getDesktopSettings ? f : null;
+}
 
 type SessionRow = {
     id: string;
@@ -108,6 +129,15 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const updatePersonalization = useStore((s) => s.updatePersonalization);
 
     const [tab, setTab] = useState<TabId>("profile");
+    const desktop = useMemo(() => getFlashDesktop(), []);
+    const tabs = useMemo(
+        () =>
+            desktop
+                ? [...BASE_TABS, { id: "desktop" as const, label: "Приложение", icon: "settings" as const }]
+                : [...BASE_TABS],
+        [desktop]
+    );
+    const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null);
     const [username, setUsername] = useState(user?.username || "");
     const [displayName, setDisplayName] = useState(user?.display_name || "");
     const [bio, setBio] = useState(user?.bio || "");
@@ -157,6 +187,32 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     useEffect(() => {
         if (tab === "sessions") void loadSessions();
     }, [tab]);
+
+    useEffect(() => {
+        if (!desktop) return;
+        let alive = true;
+        desktop
+            .getDesktopSettings?.()
+            .then((s) => {
+                if (alive) setDesktopSettings(s);
+            })
+            .catch(() => {});
+        const off = desktop.onDesktopSettings?.((s) => setDesktopSettings(s));
+        return () => {
+            alive = false;
+            off?.();
+        };
+    }, [desktop]);
+
+    async function patchDesktop(patch: Partial<DesktopSettings>) {
+        if (!desktop?.setDesktopSettings) return;
+        try {
+            const next = await desktop.setDesktopSettings(patch);
+            if (next) setDesktopSettings(next);
+        } catch {
+            useStore.getState().toast("Не удалось сохранить настройку", "error");
+        }
+    }
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -216,7 +272,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     </div>
                     <div className="settings-body">
                         <nav className="settings-nav" aria-label="Разделы настроек">
-                            {TABS.map((item) => (
+                            {tabs.map((item) => (
                                 <button
                                     key={item.id}
                                     className={tab === item.id ? "active" : ""}
@@ -229,7 +285,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                         </nav>
                         <div className="settings-content">
                             <h4 className="settings-heading">
-                                {TABS.find((item) => item.id === tab)?.label}
+                                {tabs.find((item) => item.id === tab)?.label}
                             </h4>
 
             {tab === "profile" && (
@@ -559,6 +615,79 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     <p className="form-hint">
                         Flash поддерживает несколько серверов. Аккаунты и чаты на каждом сервере независимы.
                     </p>
+                </>
+            )}
+
+            {tab === "desktop" && desktop && (
+                <>
+                    <p className="form-hint">Эти настройки действуют только в приложении Flash для Windows.</p>
+                    {!desktopSettings ? (
+                        <p className="form-hint">Загрузка…</p>
+                    ) : (
+                        <>
+                            <label className="settings-row" style={{ cursor: "pointer" }}>
+                                <span>
+                                    <span className="label">Запускать при входе в Windows</span>
+                                    <span className="sub">Приложение будет стартовать вместе с системой</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={desktopSettings.launch_at_login}
+                                    onChange={(e) => void patchDesktop({ launch_at_login: e.target.checked })}
+                                    style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                                />
+                            </label>
+                            <label className="settings-row" style={{ cursor: "pointer", opacity: desktopSettings.launch_at_login ? 1 : 0.55 }}>
+                                <span>
+                                    <span className="label">Запускать свёрнутым в трей</span>
+                                    <span className="sub">Окно не появится сразу, приложение будет ждать в трее</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={desktopSettings.start_minimized}
+                                    disabled={!desktopSettings.launch_at_login}
+                                    onChange={(e) => void patchDesktop({ start_minimized: e.target.checked })}
+                                    style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                                />
+                            </label>
+                            <label className="settings-row" style={{ cursor: "pointer" }}>
+                                <span>
+                                    <span className="label">Сворачивать в трей при закрытии</span>
+                                    <span className="sub">Крестик прячет окно, приложение продолжает работать. Выход — через меню в трее</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={desktopSettings.close_to_tray}
+                                    onChange={(e) => void patchDesktop({ close_to_tray: e.target.checked })}
+                                    style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                                />
+                            </label>
+                            <label className="settings-row" style={{ cursor: "pointer" }}>
+                                <span>
+                                    <span className="label">Уведомления о сообщениях</span>
+                                    <span className="sub">Показывать системные уведомления, когда окно не в фокусе</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={desktopSettings.notifications}
+                                    onChange={(e) => void patchDesktop({ notifications: e.target.checked })}
+                                    style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                                />
+                            </label>
+                            <label className="settings-row" style={{ cursor: "pointer" }}>
+                                <span>
+                                    <span className="label">Рамка окна под стиль приложения</span>
+                                    <span className="sub">Цвет и светлая/тёмная тема заголовка следуют за оформлением из вкладки «Оформление»</span>
+                                </span>
+                                <input
+                                    type="checkbox"
+                                    checked={desktopSettings.frame_follows_theme}
+                                    onChange={(e) => void patchDesktop({ frame_follows_theme: e.target.checked })}
+                                    style={{ width: 18, height: 18, accentColor: "var(--accent)" }}
+                                />
+                            </label>
+                        </>
+                    )}
                 </>
             )}
 

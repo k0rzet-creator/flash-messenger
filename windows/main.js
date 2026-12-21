@@ -1,4 +1,4 @@
-const { app, BrowserWindow, BrowserView, Tray, Menu, shell, ipcMain, session, Notification } = require("electron");
+const { app, BrowserWindow, BrowserView, Tray, Menu, shell, ipcMain, session, Notification, nativeImage } = require("electron");
 const path = require("path");
 const fs = require("fs");
 
@@ -28,8 +28,102 @@ let isQuitting = false;
 const PARTITION = "persist:flash";
 const APP_URL = "https://flash-msg.site/web.html";
 const IS_DEV = !app.isPackaged;
+const STARTED_HIDDEN = process.argv.includes("--hidden") || process.argv.includes("--minimized");
+
+// ===== НАСТРОЙКИ ПРИЛОЖЕНИЯ (хранятся в userData, а не в папке установки) =====
+const DEFAULT_DESKTOP_SETTINGS = {
+    launch_at_login: false,
+    start_minimized: false,
+    close_to_tray: true,
+    notifications: true,
+    frame_follows_theme: true,
+};
+let desktopSettings = { ...DEFAULT_DESKTOP_SETTINGS };
+let currentTheme = { accent: "#ff2d6f", theme: "dark" };
+
+function desktopSettingsPath() {
+    return path.join(app.getPath("userData"), "desktop-settings.json");
+}
+
+function loadDesktopSettings() {
+    try {
+        const raw = JSON.parse(fs.readFileSync(desktopSettingsPath(), "utf-8"));
+        desktopSettings = { ...DEFAULT_DESKTOP_SETTINGS, ...sanitizeDesktopSettings(raw) };
+    } catch (e) {
+        desktopSettings = { ...DEFAULT_DESKTOP_SETTINGS };
+    }
+}
+
+function sanitizeDesktopSettings(input) {
+    const out = {};
+    for (const key of Object.keys(DEFAULT_DESKTOP_SETTINGS)) {
+        if (typeof input?.[key] === "boolean") out[key] = input[key];
+    }
+    return out;
+}
+
+function saveDesktopSettings() {
+    try {
+        fs.mkdirSync(path.dirname(desktopSettingsPath()), { recursive: true });
+        fs.writeFileSync(desktopSettingsPath(), JSON.stringify(desktopSettings, null, 2));
+    } catch (e) {
+        console.warn("desktop settings save error:", e);
+    }
+}
+
+function applyLoginItemSettings() {
+    try {
+        app.setLoginItemSettings({
+            openAtLogin: !!desktopSettings.launch_at_login,
+            path: process.execPath,
+            args: desktopSettings.start_minimized && app.isPackaged ? ["--hidden"] : [],
+        });
+    } catch (e) {
+        console.warn("login item error:", e);
+    }
+}
+
+function broadcastDesktopSettings() {
+    const targets = [mainWindow?.webContents, appView?.webContents].filter(Boolean);
+    for (const wc of targets) {
+        try { wc.send("desktop-settings-update", desktopSettings); } catch (_) {}
+    }
+    sendThemeToTitlebar();
+}
+
+function sendThemeToTitlebar() {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    try {
+        mainWindow.webContents.send("theme-update", {
+            ...currentTheme,
+            frameFollowsTheme: !!desktopSettings.frame_follows_theme,
+        });
+    } catch (_) {}
+}
 
 app.setAppUserModelId("com.k0rzet.flash");
+
+// Один процесс на пользователя: повторный запуск не создаёт второе окно и иконку в трее,
+// а разворачивает уже работающее приложение.
+const gotSingleInstanceLock = app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+    app.quit();
+} else {
+    app.on("second-instance", () => {
+        showMainWindow();
+    });
+}
+
+function showMainWindow() {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        if (app.isReady()) createWindow();
+        return;
+    }
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    if (!mainWindow.isVisible()) mainWindow.show();
+    mainWindow.setSkipTaskbar(false);
+    mainWindow.focus();
+}
 
 function updateViewBounds() {
     if (!mainWindow || !appView) return;
@@ -85,9 +179,7 @@ function createWindow() {
     mainWindow.setBrowserView(appView);
     updateViewBounds();
 
-    appView.webContents.session.clearCache().then(() => {
-        appView.webContents.loadURL(APP_URL);
-    });
+    appView.webContents.loadURL(APP_URL);
 
     appView.webContents.on("did-navigate", sendNavUpdate);
     appView.webContents.on("did-navigate-in-page", sendNavUpdate);
@@ -101,7 +193,7 @@ function createWindow() {
     });
 
     appView.webContents.setWindowOpenHandler(({ url }) => {
-        shell.openExternal(url);
+        if (/^https?:\/\//i.test(url)) shell.openExternal(url);
         return { action: "deny" };
     });
 
@@ -109,12 +201,24 @@ function createWindow() {
     mainWindow.on("maximize", updateViewBounds);
     mainWindow.on("unmaximize", updateViewBounds);
 
-    mainWindow.once("ready-to-show", () => mainWindow.show());
+    mainWindow.once("ready-to-show", () => {
+        if (STARTED_HIDDEN && desktopSettings.start_minimized) return;
+        mainWindow.show();
+    });
+
+    mainWindow.webContents.on("did-finish-load", () => {
+        sendThemeToTitlebar();
+        try { mainWindow.webContents.send("desktop-settings-update", desktopSettings); } catch (_) {}
+    });
 
     mainWindow.on("close", (event) => {
-        if (!isQuitting) {
+        if (isQuitting) return;
+        if (desktopSettings.close_to_tray) {
             event.preventDefault();
             mainWindow.hide();
+        } else {
+            isQuitting = true;
+            app.quit();
         }
     });
 
@@ -129,18 +233,13 @@ function createTray() {
         const iconPath = path.join(__dirname, "icon.ico");
         if (!fs.existsSync(iconPath)) return;
 
-        tray = new Tray(iconPath);
+        // Иконка из asar: nativeImage надёжнее, чем прямой путь в Tray.
+        const trayIcon = nativeImage.createFromPath(iconPath);
+        tray = new Tray(trayIcon.isEmpty() ? iconPath : trayIcon);
         const menu = Menu.buildFromTemplate([
             {
                 label: "Показать Flash",
-                click: () => {
-                    if (mainWindow) {
-                        mainWindow.show();
-                        mainWindow.focus();
-                    } else {
-                        createWindow();
-                    }
-                },
+                click: () => showMainWindow(),
             },
             { type: "separator" },
             {
@@ -155,10 +254,10 @@ function createTray() {
         tray.setContextMenu(menu);
         tray.on("click", () => {
             if (!mainWindow) return;
-            if (mainWindow.isVisible()) mainWindow.hide();
-            else {
-                mainWindow.show();
-                mainWindow.focus();
+            if (mainWindow.isVisible() && mainWindow.isFocused() && !mainWindow.isMinimized()) {
+                mainWindow.hide();
+            } else {
+                showMainWindow();
             }
         });
     } catch (e) {
@@ -175,6 +274,27 @@ ipcMain.on("window-maximize", () => {
 });
 ipcMain.on("window-close", () => { if (mainWindow) mainWindow.close(); });
 ipcMain.handle("window-is-maximized", () => mainWindow ? mainWindow.isMaximized() : false);
+
+// ===== IPC — НАСТРОЙКИ ПРИЛОЖЕНИЯ И ТЕМА РАМКИ =====
+ipcMain.handle("desktop-get-settings", () => desktopSettings);
+ipcMain.handle("desktop-set-settings", (event, patch) => {
+    if (event.sender !== appView?.webContents && event.sender !== mainWindow?.webContents) {
+        return desktopSettings;
+    }
+    desktopSettings = { ...desktopSettings, ...sanitizeDesktopSettings(patch) };
+    saveDesktopSettings();
+    applyLoginItemSettings();
+    broadcastDesktopSettings();
+    return desktopSettings;
+});
+
+ipcMain.on("theme-changed", (event, data) => {
+    if (event.sender !== appView?.webContents) return;
+    const accent = typeof data?.accent === "string" && /^#[0-9a-f]{6}$/i.test(data.accent) ? data.accent : "#ff2d6f";
+    const theme = data?.theme === "light" ? "light" : "dark";
+    currentTheme = { accent, theme };
+    sendThemeToTitlebar();
+});
 
 // ===== IPC — НАВИГАЦИЯ =====
 ipcMain.on("nav-back", () => {
@@ -217,6 +337,9 @@ ipcMain.on("show-notification", (event, data) => {
         console.log("Notifications not supported");
         return;
     }
+    if (!desktopSettings.notifications) return;
+    // Если окно в фокусе, системное уведомление не нужно.
+    if (mainWindow && mainWindow.isVisible() && mainWindow.isFocused()) return;
 
     try {
         const notif = new Notification({
@@ -226,10 +349,7 @@ ipcMain.on("show-notification", (event, data) => {
         });
 
         notif.on("click", () => {
-            if (!mainWindow) return;
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
+            showMainWindow();
             if (appView) {
                 appView.webContents.send("open-chat-from-notification", data.chat_id);
             }
@@ -242,29 +362,34 @@ ipcMain.on("show-notification", (event, data) => {
 });
 
 // ===== LIFECYCLE =====
-app.whenReady().then(() => {
-    // Кэш-busting ТОЛЬКО для app-сессии и ТОЛЬКО в dev
-    if (IS_DEV) {
-        const appSession = session.fromPartition(PARTITION);
-        appSession.clearCache().catch(() => {});
-        appSession.webRequest.onBeforeSendHeaders((details, callback) => {
-            details.requestHeaders["Cache-Control"] = "no-cache, no-store, must-revalidate";
-            details.requestHeaders["Pragma"] = "no-cache";
-            callback({ requestHeaders: details.requestHeaders });
+if (gotSingleInstanceLock) {
+    app.whenReady().then(() => {
+        // Кэш-busting ТОЛЬКО для app-сессии и ТОЛЬКО в dev
+        if (IS_DEV) {
+            const appSession = session.fromPartition(PARTITION);
+            appSession.clearCache().catch(() => {});
+            appSession.webRequest.onBeforeSendHeaders((details, callback) => {
+                details.requestHeaders["Cache-Control"] = "no-cache, no-store, must-revalidate";
+                details.requestHeaders["Pragma"] = "no-cache";
+                callback({ requestHeaders: details.requestHeaders });
+            });
+        }
+
+        loadDesktopSettings();
+        applyLoginItemSettings();
+        createWindow();
+        createTray();
+
+        app.on("activate", () => {
+            showMainWindow();
         });
-    }
-
-    createWindow();
-    createTray();
-
-    app.on("activate", () => {
-        if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
-});
+}
 
 app.on("before-quit", () => { isQuitting = true; });
 app.on("window-all-closed", () => {
-    if (process.platform !== "darwin") app.quit();
+    // Приложение живёт в трее, пока пользователь явно не выберет «Выйти».
+    if (isQuitting && process.platform !== "darwin") app.quit();
 });
 app.on("quit", () => {
     if (tray) { try { tray.destroy(); } catch (_) {} tray = null; }
