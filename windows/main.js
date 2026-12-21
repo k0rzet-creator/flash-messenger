@@ -26,7 +26,7 @@ let tray = null;
 let isQuitting = false;
 
 const PARTITION = "persist:flash";
-const APP_URL = "https://flash-msg.site/web.html";
+const APP_URL = process.env.FLASH_APP_URL || "https://flash-msg.site/web.html";
 const IS_DEV = !app.isPackaged;
 const STARTED_HIDDEN = process.argv.includes("--hidden") || process.argv.includes("--minimized");
 
