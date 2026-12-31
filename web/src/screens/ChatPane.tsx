@@ -199,8 +199,11 @@ export function ChatPane() {
     }
 
     function openChatMenu(e: React.MouseEvent) {
+        const saved = chat!.type === "saved";
         menu.open(e, [
-            ...(chat!.type !== "direct"
+            ...(saved
+                ? []
+                : chat!.type !== "direct"
                 ? [
                       {
                           label: "Информация о чате",
@@ -220,36 +223,40 @@ export function ChatPane() {
                 icon: "pin",
                 onClick: () => void setChatPinned(chat!.id, !chat!.is_pinned).catch(() => undefined),
             },
-            {
-                label: chat!.is_blocked ? "Разблокировать" : "Заблокировать",
-                icon: "block",
-                danger: !chat!.is_blocked,
-                onClick: () => void setChatBlocked(chat!.id, !chat!.is_blocked).catch(() => undefined),
-            },
-            {
-                label: "Ссылка-приглашение",
-                icon: "link",
-                onClick: async () => {
-                    try {
-                        const code = await regenerateInvite(chat!.id);
-                        await navigator.clipboard.writeText(window.location.origin + "/join/" + code);
-                        useStore.getState().toast("Ссылка скопирована", "success");
-                    } catch (err) {
-                        useStore.getState().toast(translateError((err as Error).message), "error");
-                    }
-                },
-            },
-            {
-                label: "Удалить чат",
-                icon: "trash",
-                danger: true,
-                onClick: () => {
-                    if (!window.confirm("Удалить чат навсегда?")) return;
-                    void deleteChat(chat!.id).catch((err) =>
-                        useStore.getState().toast(translateError((err as Error).message), "error")
-                    );
-                },
-            },
+            ...(saved
+                ? []
+                : [
+                      {
+                          label: chat!.is_blocked ? "Разблокировать" : "Заблокировать",
+                          icon: "block",
+                          danger: !chat!.is_blocked,
+                          onClick: () => void setChatBlocked(chat!.id, !chat!.is_blocked).catch(() => undefined),
+                      },
+                      {
+                          label: "Ссылка-приглашение",
+                          icon: "link",
+                          onClick: async () => {
+                              try {
+                                  const code = await regenerateInvite(chat!.id);
+                                  await navigator.clipboard.writeText(window.location.origin + "/join/" + code);
+                                  useStore.getState().toast("Ссылка скопирована", "success");
+                              } catch (err) {
+                                  useStore.getState().toast(translateError((err as Error).message), "error");
+                              }
+                          },
+                      },
+                      {
+                          label: "Удалить чат",
+                          icon: "trash",
+                          danger: true,
+                          onClick: () => {
+                              if (!window.confirm("Удалить чат навсегда?")) return;
+                              void deleteChat(chat!.id).catch((err) =>
+                                  useStore.getState().toast(translateError((err as Error).message), "error")
+                              );
+                          },
+                      },
+                  ]),
         ]);
     }
 

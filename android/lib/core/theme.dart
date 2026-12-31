@@ -38,6 +38,13 @@ abstract final class FlashTheme {
   static bool isMaterialYou(BuildContext context) =>
       Theme.of(context).extension<_FlashStyle>()?.value == 'material_you';
 
+  /// Default app background (also used as the plain wallpaper). Scaffolds are
+  /// transparent so the app-wide background layer shows through everywhere.
+  static Color backgroundOf(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return isMaterialYou(context) ? scheme.surface : FlashColors.bg;
+  }
+
   /// Fill for the user's own message bubbles. Material You uses the softer
   /// tonal container instead of the pastel primary to avoid harsh contrast.
   static Color mineFill(BuildContext context) {
@@ -104,7 +111,7 @@ abstract final class FlashTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: FlashColors.bg,
+      scaffoldBackgroundColor: Colors.transparent,
       extensions: [_FlashRadius(normalizedRadius), const _FlashStyle('dark')],
     );
 
@@ -290,7 +297,7 @@ abstract final class FlashTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: Colors.transparent,
       extensions: [_FlashRadius(radius), const _FlashStyle('material_you')],
     );
 

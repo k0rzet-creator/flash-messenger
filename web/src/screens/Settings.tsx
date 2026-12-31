@@ -32,23 +32,11 @@ const ACCENTS = [
 
 const THEME_PRESETS = [
     { id: "flash-dark", ru: "Flash", en: "Flash", theme: "dark" as const, accent: "#ff2d6f", radius: 16, wallpaper: "default" },
-    { id: "flash-light", ru: "Светлый", en: "Light", theme: "light" as const, accent: "#ff2d6f", radius: 16, wallpaper: "light" },
+    { id: "flash-light", ru: "Светлый", en: "Light", theme: "light" as const, accent: "#ff2d6f", radius: 16, wallpaper: "default" },
     { id: "material-you", ru: "Material You", en: "Material You", theme: "material_you" as const, accent: "#6750a4", radius: 26, wallpaper: "default" },
-    { id: "neon", ru: "Неон", en: "Neon", theme: "dark" as const, accent: "#22d3ee", radius: 22, wallpaper: "night" },
-    { id: "paper", ru: "Бумага", en: "Paper", theme: "light" as const, accent: "#2563eb", radius: 8, wallpaper: "light" },
-    { id: "wine", ru: "Вино", en: "Wine", theme: "dark" as const, accent: "#e11d48", radius: 12, wallpaper: "wine" },
-];
-
-const WALLPAPERS = [
-    { id: "default", label: "По умолчанию", value: "transparent" },
-    { id: "light", label: "Светлый", value: "#f5f5f7" },
-    { id: "dark", label: "Тёмный", value: "#0a0a10" },
-    { id: "night", label: "Ночной", value: "#10121a" },
-    { id: "plum", label: "Сливовый", value: "#1a1020" },
-    { id: "ocean", label: "Океан", value: "#0b1a22" },
-    { id: "forest", label: "Лес", value: "#0f1a12" },
-    { id: "wine", label: "Вино", value: "#1f0f14" },
-    { id: "graphite", label: "Графит", value: "#151515" },
+    { id: "neon", ru: "Неон", en: "Neon", theme: "dark" as const, accent: "#22d3ee", radius: 22, wallpaper: "accent" },
+    { id: "paper", ru: "Бумага", en: "Paper", theme: "light" as const, accent: "#2563eb", radius: 8, wallpaper: "default" },
+    { id: "wine", ru: "Вино", en: "Wine", theme: "dark" as const, accent: "#e11d48", radius: 12, wallpaper: "accent" },
 ];
 
 const BASE_TABS = [
@@ -360,23 +348,31 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     <div className="field">
                         <label>Стиль имени</label>
                         <div className="name-style-grid">
-                            <button
-                                type="button"
-                                className={`name-style-chip${!nameStyle ? " active" : ""}`}
-                                onClick={() => setNameStyle("")}
-                            >
-                                Обычный
-                            </button>
-                            {NAME_STYLES.map((item) => (
-                                <button
-                                    key={item.id}
-                                    type="button"
-                                    className={`name-style-chip${nameStyle === item.id ? " active" : ""}`}
-                                    onClick={() => setNameStyle(item.id)}
-                                >
-                                    <span style={nameStylePreview(item)}>{item.label}</span>
-                                </button>
-                            ))}
+                            {(() => {
+                                const previewName =
+                                    displayName.trim() || (username.trim() ? `@${username.trim()}` : "Имя");
+                                return (
+                                    <>
+                                        <button
+                                            type="button"
+                                            className={`name-style-chip${!nameStyle ? " active" : ""}`}
+                                            onClick={() => setNameStyle("")}
+                                        >
+                                            {previewName}
+                                        </button>
+                                        {NAME_STYLES.map((item) => (
+                                            <button
+                                                key={item.id}
+                                                type="button"
+                                                className={`name-style-chip${nameStyle === item.id ? " active" : ""}`}
+                                                onClick={() => setNameStyle(item.id)}
+                                            >
+                                                <UserName name={previewName} styleId={item.id} />
+                                            </button>
+                                        ))}
+                                    </>
+                                );
+                            })()}
                         </div>
                         <span className="form-hint">Стиль виден всем в чатах и профиле</span>
                     </div>
@@ -620,37 +616,49 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                     </div>
 
                     <div className="settings-group">
-                        <h3 className="settings-group-title">{t("Обои чата", "Chat wallpaper")}</h3>
+                        <h3 className="settings-group-title">{t("Фон приложения", "App background")}</h3>
                         <p className="form-hint">
                             {t(
-                                "Фон за сообщениями в диалогах. Выберите готовый или загрузите свою картинку.",
-                                "Background behind messages in chats. Pick a preset or upload your own image."
+                                "Один фон для всего приложения: чаты, настройки, профиль. Обычный, в цвет акцента или своя картинка.",
+                                "One background for the whole app: chats, settings, profile. Plain, accent-tinted or your own picture."
                             )}
                         </p>
                         <div className="wallpapers">
-                            {WALLPAPERS.map((wallpaper) => (
-                                <button
-                                    key={wallpaper.id}
-                                    className={`wallpaper-item${
-                                        personalization.wallpaper === wallpaper.id ? " active" : ""
-                                    }`}
-                                    style={{
-                                        background:
-                                            wallpaper.id === "default"
-                                                ? "repeating-linear-gradient(45deg, #0a0a10 0, #0a0a10 4px, #151520 4px, #151520 8px)"
-                                                : wallpaper.value,
-                                    }}
-                                    onClick={() =>
-                                        updatePersonalization({ wallpaper: wallpaper.id, customWallpaper: "" })
-                                    }
-                                >
-                                    <span>{wallpaper.label}</span>
-                                </button>
-                            ))}
+                            <button
+                                className={`wallpaper-item${
+                                    personalization.wallpaper === "default" ? " active" : ""
+                                }`}
+                                style={{
+                                    background:
+                                        "repeating-linear-gradient(45deg, var(--surface) 0, var(--surface) 4px, var(--surface-high) 4px, var(--surface-high) 8px)",
+                                }}
+                                onClick={() => updatePersonalization({ wallpaper: "default", customWallpaper: "" })}
+                            >
+                                <span>{t("Обычный", "Plain")}</span>
+                            </button>
+                            <button
+                                className={`wallpaper-item${
+                                    personalization.wallpaper === "accent" ? " active" : ""
+                                }`}
+                                style={{
+                                    background: `linear-gradient(135deg, ${personalization.accent}66, ${personalization.accent}1f 45%, var(--surface))`,
+                                }}
+                                onClick={() => updatePersonalization({ wallpaper: "accent", customWallpaper: "" })}
+                            >
+                                <span>{t("В цвет акцента", "Accent tint")}</span>
+                            </button>
                             {personalization.wallpaper === "custom" && personalization.customWallpaper && (
-                                <div className="wallpaper-item active" style={{ backgroundImage: `url(${personalization.customWallpaper})`, backgroundSize: "cover", backgroundPosition: "center" }}>
-                                    <span>{t("Свои", "Custom")}</span>
-                                </div>
+                                <button
+                                    className="wallpaper-item active"
+                                    style={{
+                                        backgroundImage: `url(${personalization.customWallpaper})`,
+                                        backgroundSize: "cover",
+                                        backgroundPosition: "center",
+                                    }}
+                                    onClick={() => wallpaperInput.current?.click()}
+                                >
+                                    <span>{t("Свои обои", "Custom")}</span>
+                                </button>
                             )}
                         </div>
                         <input
@@ -661,7 +669,10 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                             onChange={(e) => void onWallpaper(e.target.files?.[0])}
                         />
                         <button className="wallpaper-upload" onClick={() => wallpaperInput.current?.click()}>
-                            <Icon name="image" size={15} /> {t("Загрузить свои обои", "Upload custom wallpaper")}
+                            <Icon name="image" size={15} />{" "}
+                            {personalization.wallpaper === "custom" && personalization.customWallpaper
+                                ? t("Заменить свою картинку", "Replace custom picture")
+                                : t("Загрузить свою картинку", "Upload custom picture")}
                         </button>
                     </div>
 

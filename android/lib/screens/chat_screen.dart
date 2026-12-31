@@ -33,6 +33,7 @@ import '../state/realtime_sender.dart';
 import '../services/socket_service.dart';
 import '../core/json_utils.dart';
 import '../widgets/user_avatar.dart';
+import '../widgets/video_note_recorder.dart';
 import 'media_viewer_screen.dart';
 
 final _fileBytesProvider = FutureProvider.autoDispose.family<Uint8List, String>(
@@ -70,6 +71,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Timer? _recordTimer;
   bool _recording = false;
   int _recordSeconds = 0;
+  bool _recordLocked = false;
+  bool _recordCancelArmed = false;
+  Offset _holdStart = Offset.zero;
+  String _composerMode = 'voice';
+  bool _stickersOpen = false;
 
   Chat? get _chat {
     if (widget.chat != null) return widget.chat;
@@ -180,16 +186,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  Future<void> _toggleVoice() async {
-    if (_recording) {
-      await _stopVoice();
-      return;
-    }
+  Future<void> _startVoice() async {
+    if (_recording) return;
     try {
       if (!await _recorder.hasPermission()) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Нет доступа к микрофону')),
+          SnackBar(
+            content: Text(
+              tr('Нет доступа к микрофону', 'Microphone access is denied'),
+            ),
+          ),
         );
         return;
       }
@@ -200,24 +207,34 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000),
         path: path,
       );
+      if (!mounted) return;
       setState(() {
         _recording = true;
         _recordSeconds = 0;
+        _recordLocked = false;
+        _recordCancelArmed = false;
+        _stickersOpen = false;
       });
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted) return;
         setState(() => _recordSeconds += 1);
-        if (_recordSeconds >= 300) _stopVoice();
+        if (_recordSeconds >= 300) _stopVoice(send: true);
       });
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Не удалось начать запись: $error')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr('Не удалось начать запись: $error', 'Could not start recording: $error'),
+          ),
+        ),
+      );
     }
   }
 
-  Future<void> _stopVoice() async {
+  Future<void> _stopVoice({required bool send}) async {
+    if (!_recording) return;
     final seconds = _recordSeconds;
     _recordTimer?.cancel();
     _recordTimer = null;
@@ -229,74 +246,114 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     setState(() {
       _recording = false;
       _recordSeconds = 0;
+      _recordLocked = false;
+      _recordCancelArmed = false;
     });
     if (path == null) return;
-    if (seconds < 1) {
+    if (!send || seconds < 1) {
       try {
         await File(path).delete();
       } catch (_) {}
       return;
     }
-    await _sendFile(path, File(path).uri.pathSegments.last,
-        kind: 'voice', duration: seconds * 1000);
+    await _sendFile(
+      path,
+      File(path).uri.pathSegments.last,
+      kind: 'voice',
+      duration: seconds * 1000,
+    );
   }
 
-  Future<void> _recordVideoNote() async {
-    try {
-      final picked = await ImagePicker().pickVideo(
-        source: ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        maxDuration: const Duration(seconds: 60),
-      );
-      if (picked == null) return;
-      await _sendFile(picked.path, picked.name, kind: 'video_note');
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(error.toString())));
+  void _onTrailingTap() {
+    if (_recording || !_hasText) return;
+    setState(() {
+      _composerMode = _composerMode == 'voice' ? 'video' : 'voice';
+    });
+  }
+
+  void _onHoldStart(LongPressStartDetails details) {
+    if (_composerMode == 'video') {
+      _openVideoNote();
+      return;
+    }
+    _holdStart = details.globalPosition;
+    _startVoice();
+  }
+
+  void _onHoldMove(LongPressMoveUpdateDetails details) {
+    if (!_recording || _recordLocked) return;
+    final delta = details.globalPosition - _holdStart;
+    if (delta.dy < -64) {
+      setState(() {
+        _recordLocked = true;
+        _recordCancelArmed = false;
+      });
+      return;
+    }
+    final cancel = delta.dx < -64;
+    if (cancel != _recordCancelArmed) {
+      setState(() => _recordCancelArmed = cancel);
     }
   }
 
+  void _onHoldEnd(LongPressEndDetails details) {
+    if (!_recording || _recordLocked) return;
+    _stopVoice(send: !_recordCancelArmed);
+  }
+
+  void _onHoldCancel() {
+    if (_recording && !_recordLocked) _stopVoice(send: false);
+  }
+
+  Future<void> _openVideoNote() async {
+    if (_recording) return;
+    FocusScope.of(context).unfocus();
+    final result = await Navigator.of(context).push<VideoNoteResult>(
+      MaterialPageRoute<VideoNoteResult>(
+        fullscreenDialog: true,
+        builder: (_) => const VideoNoteRecorderPage(),
+      ),
+    );
+    if (result == null || !mounted) return;
+    await _sendFile(
+      result.path,
+      'note-${DateTime.now().millisecondsSinceEpoch}.mp4',
+      kind: 'video_note',
+      duration: result.durationMs,
+    );
+  }
+
   Future<void> _openAttachMenu() async {
+    final scheme = Theme.of(context).colorScheme;
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: FlashColors.surface,
+      backgroundColor: scheme.surfaceContainerHigh,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
               _AttachAction(
-                icon: Icons.photo_library_rounded,
-                label: 'Галерея',
-                color: const Color(0xFF7C4DFF),
+                icon: Icons.photo_library_outlined,
+                label: tr('Галерея', 'Gallery'),
                 onTap: () => Navigator.of(sheetContext).pop('gallery'),
               ),
               _AttachAction(
-                icon: Icons.insert_drive_file_rounded,
-                label: 'Файл',
-                color: const Color(0xFF2196F3),
+                icon: Icons.insert_drive_file_outlined,
+                label: tr('Файл', 'File'),
                 onTap: () => Navigator.of(sheetContext).pop('file'),
               ),
               _AttachAction(
-                icon: Icons.photo_camera_rounded,
-                label: 'Камера',
-                color: const Color(0xFFEF476F),
+                icon: Icons.photo_camera_outlined,
+                label: tr('Камера', 'Camera'),
                 onTap: () => Navigator.of(sheetContext).pop('camera'),
               ),
               _AttachAction(
-                icon: Icons.videocam_rounded,
-                label: 'Видео',
-                color: const Color(0xFF22C55E),
+                icon: Icons.videocam_outlined,
+                label: tr('Видео', 'Video'),
                 onTap: () => Navigator.of(sheetContext).pop('video'),
-              ),
-              _AttachAction(
-                icon: Icons.album_rounded,
-                label: 'Кружок',
-                color: const Color(0xFFFF9F1C),
-                onTap: () => Navigator.of(sheetContext).pop('note'),
               ),
             ],
           ),
@@ -310,8 +367,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         await _pickImage(ImageSource.camera);
       case 'video':
         await _pickVideo();
-      case 'note':
-        await _recordVideoNote();
       case 'file':
         await _pickFile();
     }
@@ -368,14 +423,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     }
   }
 
-  Future<void> _openStickers() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: FlashColors.surface,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (_) => _StickerPickerSheet(chatId: widget.chatId),
-    );
+  void _toggleStickers() {
+    FocusScope.of(context).unfocus();
+    setState(() => _stickersOpen = !_stickersOpen);
   }
 
   Future<void> _openStickerPack(String fileId) async {
@@ -668,12 +718,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         actions: [
-          if (chat != null && !chat.isDirect)
-            IconButton(
-              tooltip: tr('Информация о чате', 'Chat info'),
-              onPressed: () => context.push('/chats/${chat.id}/info'),
-              icon: const Icon(Icons.info_outline_rounded),
-            ),
           if (canOpenProfile) ...[
             IconButton(
               tooltip: tr('Аудиозвонок', 'Voice call'),
@@ -695,7 +739,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 borderRadius: BorderRadius.circular(14),
                 onTap: canOpenProfile
                     ? () => context.push('/users/${chat.otherUser!.username}')
-                    : null,
+                    : (!chat.isSaved
+                          ? () => context.push('/chats/${chat.id}/info')
+                          : null),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Row(
@@ -747,12 +793,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 ),
               ),
       ),
-      body: _ChatBackdrop(
-        colors: appearance.wallpaperPreset.colors,
-        imagePath: appearance.hasCustomWallpaper
-            ? appearance.customWallpaperPath
-            : null,
-        child: Column(
+      body: Column(
           children: [
             Expanded(
               child: messagesAsync.when(
@@ -820,67 +861,38 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               controller: _textController,
               enabled: canPost,
               sending: state?.sending ?? false,
-              hint: blockedReason ?? 'Сообщение',
+              hint: blockedReason ?? tr('Сообщение', 'Message'),
               canSend: _hasText,
               accent: accent,
               replyTo: _replyTo,
               onCancelReply: () => setState(() => _replyTo = null),
               onSend: _send,
               onAttach: _openAttachMenu,
-              onStickers: _openStickers,
-              onVoice: _toggleVoice,
+              onStickers: _toggleStickers,
+              stickersOpen: _stickersOpen,
+              voiceMode: _composerMode,
               recording: _recording,
+              recordLocked: _recordLocked,
+              recordCancelArmed: _recordCancelArmed,
               recordSeconds: _recordSeconds,
+              onTrailingTap: _onTrailingTap,
+              onHoldStart: _onHoldStart,
+              onHoldMove: _onHoldMove,
+              onHoldEnd: _onHoldEnd,
+              onHoldCancel: _onHoldCancel,
+              onVoiceDelete: () => _stopVoice(send: false),
+              onVoiceSend: () => _stopVoice(send: true),
+              onFieldTap: () {
+                if (_stickersOpen) setState(() => _stickersOpen = false);
+              },
             ),
+            if (_stickersOpen && !_recording)
+              _StickerPickerSheet(
+                chatId: widget.chatId,
+                inline: true,
+                onClose: () => setState(() => _stickersOpen = false),
+              ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ChatBackdrop extends StatelessWidget {
-  const _ChatBackdrop({
-    required this.colors,
-    required this.imagePath,
-    required this.child,
-  });
-
-  final List<Color> colors;
-  final String? imagePath;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final path = imagePath;
-    final file = path == null || path.isEmpty ? null : File(path);
-    final hasImage = file != null && file.existsSync();
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        if (hasImage) ...[
-          Image.file(
-            file,
-            fit: BoxFit.cover,
-            cacheWidth: 1080,
-            errorBuilder: (_, _, _) => _gradient(),
-          ),
-          const ColoredBox(color: Color(0x73000000)),
-        ] else
-          _gradient(),
-        child,
-      ],
-    );
-  }
-
-  Widget _gradient() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors,
-        ),
       ),
     );
   }
@@ -890,36 +902,42 @@ class _AttachAction extends StatelessWidget {
   const _AttachAction({
     required this.icon,
     required this.label,
-    required this.color,
     required this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return InkWell(
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(16),
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 58,
-              height: 58,
+              width: 54,
+              height: 54,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.16),
+                color: scheme.surfaceContainerHighest,
                 shape: BoxShape.circle,
               ),
-              child: Icon(icon, color: color, size: 28),
+              child: Icon(icon, color: scheme.onSurface, size: 25),
             ),
-            const SizedBox(height: 8),
-            Text(label, style: const TextStyle(fontSize: 12.5)),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                color: scheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
           ],
         ),
       ),
@@ -1938,9 +1956,20 @@ class _Composer extends StatelessWidget {
     required this.onSend,
     required this.onAttach,
     required this.onStickers,
-    required this.onVoice,
+    required this.stickersOpen,
+    required this.voiceMode,
     required this.recording,
+    required this.recordLocked,
+    required this.recordCancelArmed,
     required this.recordSeconds,
+    required this.onTrailingTap,
+    required this.onHoldStart,
+    required this.onHoldMove,
+    required this.onHoldEnd,
+    required this.onHoldCancel,
+    required this.onVoiceDelete,
+    required this.onVoiceSend,
+    required this.onFieldTap,
   });
 
   final TextEditingController controller;
@@ -1954,9 +1983,25 @@ class _Composer extends StatelessWidget {
   final VoidCallback onSend;
   final VoidCallback onAttach;
   final VoidCallback onStickers;
-  final VoidCallback onVoice;
+  final bool stickersOpen;
+  final String voiceMode;
   final bool recording;
+  final bool recordLocked;
+  final bool recordCancelArmed;
   final int recordSeconds;
+  final VoidCallback onTrailingTap;
+  final GestureLongPressStartCallback onHoldStart;
+  final GestureLongPressMoveUpdateCallback onHoldMove;
+  final GestureLongPressEndCallback onHoldEnd;
+  final VoidCallback onHoldCancel;
+  final VoidCallback onVoiceDelete;
+  final VoidCallback onVoiceSend;
+  final VoidCallback onFieldTap;
+
+  String get _clock {
+    final s = recordSeconds;
+    return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1967,12 +2012,13 @@ class _Composer extends StatelessWidget {
     final fieldRadius = BorderRadius.circular(
       (FlashTheme.radiusOf(context) + 8).clamp(14, 28).toDouble(),
     );
+    final idleButtonEnabled = enabled && !sending && !recording;
     return SafeArea(
       top: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (replyTo != null)
+          if (replyTo != null && !recording)
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
               child: Container(
@@ -2034,14 +2080,18 @@ class _Composer extends StatelessWidget {
             ),
           if (recording)
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 0),
+              padding: const EdgeInsets.fromLTRB(10, 6, 6, 8),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
                 decoration: BoxDecoration(
-                  color: FlashTheme.selectedFill(context).withValues(alpha: 0.5),
-                  borderRadius: BorderRadius.circular(14),
+                  color: recordCancelArmed
+                      ? const Color(0x33FF4D4D)
+                      : scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(26),
                   border: Border.all(
-                    color: accent.withValues(alpha: 0.4),
+                    color: recordCancelArmed
+                        ? const Color(0x99FF4D4D)
+                        : scheme.outlineVariant.withValues(alpha: 0.3),
                   ),
                 ),
                 child: Row(
@@ -2056,131 +2106,192 @@ class _Composer extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Text(
-                      '${(recordSeconds ~/ 60).toString().padLeft(2, '0')}:${(recordSeconds % 60).toString().padLeft(2, '0')}',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        tr('Запись голосового…', 'Recording voice…'),
-                        style: TextStyle(color: scheme.onSurfaceVariant),
+                      _clock,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
                       ),
                     ),
-                    TextButton(
-                      onPressed: onVoice,
-                      child: Text(tr('Отправить', 'Send')),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        recordCancelArmed
+                            ? tr('Отпустите — отменить', 'Release to cancel')
+                            : recordLocked
+                            ? tr('Идёт запись…', 'Recording…')
+                            : tr(
+                                'Влево — отмена · вверх — закрепить',
+                                'Left to cancel · up to lock',
+                              ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: recordCancelArmed
+                              ? const Color(0xFFFF8A8A)
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
                     ),
+                    if (recordLocked) ...[
+                      IconButton(
+                        tooltip: tr('Удалить запись', 'Delete recording'),
+                        onPressed: onVoiceDelete,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                      ),
+                      IconButton.filled(
+                        tooltip: tr('Отправить', 'Send'),
+                        onPressed: onVoiceSend,
+                        style: IconButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: onAccent,
+                        ),
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                      ),
+                    ] else
+                      const SizedBox(width: 8),
                   ],
                 ),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 10, 8),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                _FloatingButton(
-                  icon: Icons.add_rounded,
-                  tooltip: tr('Прикрепить', 'Attach'),
-                  enabled: enabled && !sending && !recording,
-                  onTap: onAttach,
-                ),
-                const SizedBox(width: 6),
-                _FloatingButton(
-                  icon: recording ? Icons.stop_rounded : Icons.mic_rounded,
-                  tooltip: recording
-                      ? tr('Отправить голосовое', 'Send voice message')
-                      : tr('Голосовое', 'Voice message'),
-                  enabled: enabled && !sending,
-                  onTap: onVoice,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    enabled: enabled && !sending,
-                    minLines: 1,
-                    maxLines: 5,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: InputDecoration(
-                      hintText: hint,
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHigh,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      suffixIcon: IconButton(
-                        tooltip: tr('Стикеры', 'Stickers'),
-                        onPressed: enabled && !sending ? onStickers : null,
-                        icon: Icon(
-                          Icons.emoji_emotions_outlined,
-                          size: 20,
-                          color: scheme.onSurfaceVariant,
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  _RoundIconButton(
+                    icon: Icons.add_rounded,
+                    tooltip: tr('Прикрепить', 'Attach'),
+                    enabled: idleButtonEnabled,
+                    onTap: onAttach,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: TextField(
+                      controller: controller,
+                      onTap: onFieldTap,
+                      enabled: enabled && !sending,
+                      minLines: 1,
+                      maxLines: 5,
+                      textCapitalization: TextCapitalization.sentences,
+                      style: const TextStyle(fontSize: 15),
+                      decoration: InputDecoration(
+                        hintText: hint,
+                        filled: true,
+                        fillColor: scheme.surfaceContainerHigh,
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: fieldRadius,
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: fieldRadius,
-                        borderSide: BorderSide(
-                          color: scheme.outlineVariant.withValues(alpha: 0.4),
+                        suffixIcon: IconButton(
+                          tooltip: stickersOpen
+                              ? tr('Скрыть стикеры', 'Hide stickers')
+                              : tr('Стикеры', 'Stickers'),
+                          onPressed: enabled && !sending ? onStickers : null,
+                          icon: Icon(
+                            stickersOpen
+                                ? Icons.keyboard_alt_outlined
+                                : Icons.emoji_emotions_outlined,
+                            size: 20,
+                            color: stickersOpen
+                                ? accent
+                                : scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: fieldRadius,
-                        borderSide: BorderSide(color: accent, width: 1.4),
+                        border: OutlineInputBorder(
+                          borderRadius: fieldRadius,
+                          borderSide: BorderSide.none,
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: fieldRadius,
+                          borderSide: BorderSide(
+                            color: scheme.outlineVariant.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: fieldRadius,
+                          borderSide: BorderSide(color: accent, width: 1.4),
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 46,
-                  height: 46,
-                  child: IconButton.filled(
-                    tooltip: tr('Отправить', 'Send'),
-                    onPressed: enabled && canSend && !sending ? onSend : null,
-                    style: IconButton.styleFrom(
-                      backgroundColor: accent,
-                      foregroundColor: onAccent,
-                      disabledBackgroundColor: scheme.surfaceContainerHighest,
-                      disabledForegroundColor: scheme.onSurfaceVariant
-                          .withValues(alpha: 0.5),
-                      shape: m3
-                          ? const CircleBorder()
-                          : RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(
-                                FlashTheme.radiusOf(context),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 46,
+                    height: 46,
+                    child: sending
+                        ? DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(13),
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: onAccent,
                               ),
                             ),
-                    ),
-                    icon: sending
-                        ? SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: onAccent,
-                            ),
                           )
-                        : const Icon(Icons.arrow_upward_rounded),
+                        : canSend
+                        ? IconButton.filled(
+                            tooltip: tr('Отправить', 'Send'),
+                            onPressed: enabled ? onSend : null,
+                            style: IconButton.styleFrom(
+                              backgroundColor: accent,
+                              foregroundColor: onAccent,
+                              disabledBackgroundColor:
+                                  scheme.surfaceContainerHighest,
+                              disabledForegroundColor:
+                                  scheme.onSurfaceVariant.withValues(alpha: 0.5),
+                              shape: const CircleBorder(),
+                            ),
+                            icon: const Icon(Icons.arrow_upward_rounded),
+                          )
+                        : GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: idleButtonEnabled ? onTrailingTap : null,
+                            onLongPressStart:
+                                idleButtonEnabled ? onHoldStart : null,
+                            onLongPressMoveUpdate:
+                                idleButtonEnabled ? onHoldMove : null,
+                            onLongPressEnd:
+                                idleButtonEnabled ? onHoldEnd : null,
+                            onLongPressCancel:
+                                idleButtonEnabled ? onHoldCancel : null,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 160),
+                              decoration: BoxDecoration(
+                                color: idleButtonEnabled
+                                    ? accent
+                                    : scheme.surfaceContainerHighest,
+                                shape: BoxShape.circle,
+                              ),
+                              child: Icon(
+                                voiceMode == 'video'
+                                    ? Icons.videocam_rounded
+                                    : Icons.mic_rounded,
+                                color: idleButtonEnabled
+                                    ? onAccent
+                                    : scheme.onSurfaceVariant.withValues(
+                                        alpha: 0.5,
+                                      ),
+                              ),
+                            ),
+                          ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
   }
 }
 
-class _FloatingButton extends StatelessWidget {
-  const _FloatingButton({
+class _RoundIconButton extends StatelessWidget {
+  const _RoundIconButton({
     required this.icon,
     required this.tooltip,
     required this.enabled,
@@ -2218,10 +2329,17 @@ class _FloatingButton extends StatelessWidget {
   }
 }
 
+
 class _StickerPickerSheet extends ConsumerStatefulWidget {
-  const _StickerPickerSheet({required this.chatId});
+  const _StickerPickerSheet({
+    required this.chatId,
+    this.inline = false,
+    this.onClose,
+  });
 
   final String chatId;
+  final bool inline;
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<_StickerPickerSheet> createState() =>
@@ -2244,13 +2362,17 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
   }
 
   void _send(String fileId) {
-    Navigator.of(context).pop();
+    if (!widget.inline) Navigator.of(context).pop();
     ref.read(chatMessagesProvider(widget.chatId).notifier).sendSticker(fileId);
   }
 
   Future<void> _manage() async {
     final router = GoRouter.of(context);
-    Navigator.of(context).pop();
+    if (widget.inline) {
+      widget.onClose?.call();
+    } else {
+      Navigator.of(context).pop();
+    }
     await router.push('/stickers');
     if (!mounted) return;
     setState(() => _future = _load());
@@ -2258,19 +2380,22 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.62;
-    return SizedBox(
+    final scheme = Theme.of(context).colorScheme;
+    final maxHeight = widget.inline
+        ? (MediaQuery.sizeOf(context).height * 0.34).clamp(220.0, 340.0)
+        : MediaQuery.sizeOf(context).height * 0.62;
+    final panel = SizedBox(
       height: maxHeight,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 10, 4),
+            padding: EdgeInsets.fromLTRB(widget.inline ? 16 : 20, 0, 6, 4),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Стикеры',
-                    style: TextStyle(
+                    tr('Стикеры', 'Stickers'),
+                    style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
                     ),
@@ -2279,8 +2404,14 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
                 TextButton.icon(
                   onPressed: _manage,
                   icon: const Icon(Icons.add_rounded, size: 18),
-                  label: const Text('Мои паки'),
+                  label: Text(tr('Мои паки', 'My packs')),
                 ),
+                if (widget.inline)
+                  IconButton(
+                    tooltip: tr('Закрыть', 'Close'),
+                    onPressed: widget.onClose,
+                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  ),
               ],
             ),
           ),
@@ -2296,11 +2427,12 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
                     child: Padding(
                       padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Не удалось загрузить стикеры\n${snapshot.error}',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: FlashColors.textSecondary,
+                        tr(
+                          'Не удалось загрузить стикеры\n${snapshot.error}',
+                          'Could not load stickers\n${snapshot.error}',
                         ),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),
                   );
@@ -2313,18 +2445,23 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'У вас пока нет стикер-паков.\n'
-                            'Создайте свой пак или добавьте чужой, открыв '
-                            'стикер в чате.',
+                          Text(
+                            tr(
+                              'У вас пока нет стикер-паков.\n'
+                                  'Создайте свой пак или добавьте чужой, '
+                                  'открыв стикер в чате.',
+                              'You have no sticker packs yet.\n'
+                                  'Create your own pack or add someone '
+                                  "else's by opening a sticker in a chat.",
+                            ),
                             textAlign: TextAlign.center,
-                            style: TextStyle(color: FlashColors.textSecondary),
+                            style: TextStyle(color: scheme.onSurfaceVariant),
                           ),
                           const SizedBox(height: 16),
                           FilledButton.icon(
                             onPressed: _manage,
                             icon: const Icon(Icons.add_rounded),
-                            label: const Text('Создать пак'),
+                            label: Text(tr('Создать пак', 'Create pack')),
                           ),
                         ],
                       ),
@@ -2346,12 +2483,12 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
                         ),
                       ),
                       if (pack.stickers.isEmpty)
-                        const Padding(
-                          padding: EdgeInsets.only(bottom: 8, left: 4),
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8, left: 4),
                           child: Text(
-                            'Пак пока пуст',
+                            tr('Пак пока пуст', 'Pack is empty'),
                             style: TextStyle(
-                              color: FlashColors.textMuted,
+                              color: scheme.onSurfaceVariant,
                               fontSize: 12,
                             ),
                           ),
@@ -2377,6 +2514,19 @@ class _StickerPickerSheetState extends ConsumerState<_StickerPickerSheet> {
           ),
         ],
       ),
+    );
+    if (!widget.inline) return panel;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+        border: Border(
+          top: BorderSide(
+            color: scheme.outlineVariant.withValues(alpha: 0.25),
+          ),
+        ),
+      ),
+      child: panel,
     );
   }
 }

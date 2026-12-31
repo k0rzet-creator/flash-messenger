@@ -260,34 +260,48 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
             style: TextStyle(color: FlashColors.textSecondary, fontSize: 11.5),
           ),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilterChip(
-                label: const Text('Обычный'),
-                selected: _nameStyle.isEmpty,
-                onSelected: _busy
-                    ? null
-                    : (_) => setState(() => _nameStyle = ''),
-              ),
-              ...userNameStyles.map(
-                (style) => FilterChip(
-                  label: StyledUserName(
-                    style.label,
-                    styleId: style.id,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  selected: _nameStyle == style.id,
-                  onSelected: _busy
-                      ? null
-                      : (_) => setState(() => _nameStyle = style.id),
-                ),
-              ),
-            ],
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _displayName,
+            builder: (context, displayValue, _) {
+              return ValueListenableBuilder<TextEditingValue>(
+                valueListenable: _username,
+                builder: (context, usernameValue, _) {
+                  final display = displayValue.text.trim();
+                  final login = usernameValue.text.trim();
+                  final previewName = display.isNotEmpty
+                      ? display
+                      : (login.isNotEmpty ? '@$login' : 'Имя');
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilterChip(
+                        label: Text(previewName),
+                        selected: _nameStyle.isEmpty,
+                        onSelected: _busy
+                            ? null
+                            : (_) => setState(() => _nameStyle = ''),
+                      ),
+                      for (final style in userNameStyles)
+                        FilterChip(
+                          label: StyledUserName(
+                            previewName,
+                            styleId: style.id,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                          selected: _nameStyle == style.id,
+                          onSelected: _busy
+                              ? null
+                              : (_) => setState(() => _nameStyle = style.id),
+                        ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
           const SizedBox(height: 8),
           if (_error != null) ErrorBox(message: _error!),

@@ -208,8 +208,8 @@ function loadPersonalization(): Personalization {
     const p = modern || legacy;
     if (!p) return { ...DEFAULT_PERSONALIZATION };
     return {
-        accent: p.accent || DEFAULT_PERSONALIZATION.accent,
-        wallpaper: p.wallpaper || "default",
+        accent: /^#[0-9a-f]{6}$/i.test(p.accent || "") ? (p.accent as string).toLowerCase() : DEFAULT_PERSONALIZATION.accent,
+        wallpaper: p.wallpaper === "accent" || p.wallpaper === "custom" ? p.wallpaper : "default",
         customWallpaper: p.customWallpaper || "",
         theme: p.theme === "light" || p.theme === "material_you" ? p.theme : "dark",
         radius: typeof p.radius === "number" && Number.isFinite(p.radius) ? Math.min(28, Math.max(0, p.radius)) : 16,
@@ -281,6 +281,21 @@ function hexToRgba(hex: string, alpha: number) {
     return `rgba(${parseInt(h.slice(0, 2), 16)}, ${parseInt(h.slice(2, 4), 16)}, ${parseInt(h.slice(4, 6), 16)}, ${alpha})`;
 }
 
+function mixHex(hex: string, base: string, baseWeight: number) {
+    const a = hex.replace("#", "");
+    const b = base.replace("#", "");
+    if (!/^[0-9a-f]{6}$/i.test(a) || !/^[0-9a-f]{6}$/i.test(b)) return base;
+    const w = Math.min(1, Math.max(0, baseWeight));
+    const channel = (i: number) => {
+        const av = parseInt(a.slice(i, i + 2), 16);
+        const bv = parseInt(b.slice(i, i + 2), 16);
+        return Math.round(av * (1 - w) + bv * w)
+            .toString(16)
+            .padStart(2, "0");
+    };
+    return `#${channel(0)}${channel(2)}${channel(4)}`;
+}
+
 function lighten(hex: string, amount: number) {
     const h = hex.replace("#", "");
     if (!/^[0-9a-f]{6}$/i.test(h)) return hex;
@@ -335,23 +350,19 @@ export function applyPersonalization(p: Personalization) {
     root.style.setProperty("--radius-xl", `${Math.min(40, r + 12)}px`);
     root.style.setProperty("--ui-radius", `${r}px`);
 
-    let wallpaper = "none";
-    if (p.wallpaper === "custom" && p.customWallpaper) wallpaper = `url(${p.customWallpaper})`;
-    else {
-        const presets: Record<string, string> = {
-            default: "none",
-            light: "#f5f5f7",
-            dark: "#0a0a10",
-            night: "#10121a",
-            plum: "#1a1020",
-            ocean: "#0b1a22",
-            forest: "#0f1a12",
-            wine: "#1f0f14",
-            graphite: "#151515",
-        };
-        wallpaper = presets[p.wallpaper] || "none";
+    // Один фон на всё приложение: обычный фон темы, градиент от акцента или
+    // своя картинка. Снег рисуется под контентом (см. .snow-layer в CSS).
+    let appBg = "none";
+    if (p.wallpaper === "custom" && p.customWallpaper) {
+        appBg = `linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.45)), url(${p.customWallpaper})`;
+    } else if (p.wallpaper === "accent") {
+        const top = mixHex(p.accent, "#101014", 0.66);
+        const middle = mixHex(p.accent, "#0b0b10", 0.88);
+        appBg = `linear-gradient(135deg, ${top} 0%, ${middle} 45%, #0b0b10 100%)`;
     }
-    root.style.setProperty("--chat-wallpaper", wallpaper);
+    root.style.setProperty("--app-bg", appBg);
+    root.style.setProperty("--chat-wallpaper", "none");
+    root.classList.toggle("has-bg", appBg !== "none");
 
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {

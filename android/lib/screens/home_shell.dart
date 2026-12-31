@@ -61,15 +61,8 @@ class _BottomPill extends StatelessWidget {
         color: scheme.surfaceContainerHigh.withValues(alpha: 0.96),
         borderRadius: BorderRadius.circular(materialYou ? 28 : 999),
         border: Border.all(
-          color: scheme.outlineVariant.withValues(alpha: 0.25),
+          color: scheme.outlineVariant.withValues(alpha: 0.22),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

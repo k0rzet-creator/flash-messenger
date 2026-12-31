@@ -74,7 +74,11 @@ html {
 body {
     margin: 0;
     font-family: var(--font);
-    background: var(--bg);
+    background-color: var(--bg);
+    background-image: var(--app-bg, none);
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
     color: var(--text);
     font-size: 14px;
     line-height: 1.4;
@@ -479,7 +483,7 @@ p {
     background:
         radial-gradient(900px 600px at 8% -10%, var(--accent-soft), transparent 60%),
         radial-gradient(700px 520px at 100% 110%, rgba(120, 60, 255, 0.14), transparent 60%),
-        var(--bg);
+        transparent;
 }
 
 .auth-hero {
@@ -690,7 +694,9 @@ p {
     display: grid;
     grid-template-columns: var(--sidebar-width) 1fr;
     height: 100%;
-    background: var(--bg);
+    background: transparent;
+    position: relative;
+    z-index: 1;
 }
 
 .sidebar {
@@ -1032,18 +1038,11 @@ p {
     min-width: 0;
     min-height: 0;
     position: relative;
-    background: var(--bg);
+    background: transparent;
 }
 
 .chat-pane::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background-image: var(--chat-wallpaper, none);
-    background-size: cover;
-    background-position: center;
-    opacity: 0.85;
-    pointer-events: none;
+    display: none;
 }
 
 .chat-empty {
@@ -3626,7 +3625,34 @@ html.material-you .modal {
     inset: 0;
     overflow: hidden;
     pointer-events: none;
-    z-index: 9999;
+    /* Snow lives in the background layer, behind the interface. */
+    z-index: 0;
+}
+.auth-screen {
+    position: relative;
+    z-index: 1;
+}
+.splash {
+    position: relative;
+    z-index: 1;
+}
+/* App-wide background: translucent panels let the chosen background show through. */
+html.has-bg .sidebar {
+    background: color-mix(in srgb, var(--surface) 76%, transparent);
+    backdrop-filter: blur(18px);
+}
+html.has-bg .modal {
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+    backdrop-filter: blur(22px);
+}
+html.has-bg .splash {
+    background: transparent;
+}
+html.has-bg .auth-screen {
+    background:
+        radial-gradient(900px 600px at 8% -10%, var(--accent-soft), transparent 60%),
+        radial-gradient(700px 520px at 100% 110%, rgba(120, 60, 255, 0.14), transparent 60%),
+        transparent;
 }
 .snow-flake {
     position: absolute;

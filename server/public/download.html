@@ -786,7 +786,7 @@
   </a>
   <ul class="nav-links">
     <li><a href="/#features">Возможности</a></li>
-    <li><a href="/#release">Релиз 1.0</a></li>
+    <li><a href="/#release">С Новым годом</a></li>
     <li><a href="/support.html">Поддержка</a></li>
   </ul>
   <a href="/web.html" class="nav-cta">Открыть Flash</a>
@@ -1104,6 +1104,35 @@
   window.addEventListener("pageshow", () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
+</script>
+<!-- Новогодний снег: с 25 декабря по 5 января -->
+<style>
+  .ny-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9999; }
+  .ny-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; animation: ny-fall linear infinite; will-change: transform; }
+  @keyframes ny-fall { 0% { transform: translate3d(0,-12px,0); } 50% { transform: translate3d(var(--d,0px),52vh,0); } 100% { transform: translate3d(0,105vh,0); } }
+  @media (prefers-reduced-motion: reduce) { .ny-snow { display: none; } }
+</style>
+<script>
+(function () {
+  var now = new Date(), m = now.getMonth() + 1, d = now.getDate();
+  if (!((m === 12 && d >= 25) || (m === 1 && d <= 5))) return;
+  var layer = document.createElement("div");
+  layer.className = "ny-snow";
+  layer.setAttribute("aria-hidden", "true");
+  for (var i = 0; i < 46; i++) {
+    var f = document.createElement("i");
+    var size = 1.5 + Math.random() * 3.5;
+    f.style.left = (Math.random() * 100) + "vw";
+    f.style.width = size + "px";
+    f.style.height = size + "px";
+    f.style.opacity = (0.35 + Math.random() * 0.5).toFixed(2);
+    f.style.animationDuration = (7 + Math.random() * 9).toFixed(1) + "s";
+    f.style.animationDelay = (-Math.random() * 14).toFixed(1) + "s";
+    f.style.setProperty("--d", ((Math.random() - 0.5) * 90).toFixed(0) + "px");
+    layer.appendChild(f);
+  }
+  document.body.appendChild(layer);
+})();
 </script>
 </body>
 </html>

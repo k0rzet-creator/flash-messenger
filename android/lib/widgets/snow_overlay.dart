@@ -9,18 +9,18 @@ bool isSnowSeason([DateTime? now]) {
       (date.month == 1 && date.day <= 5);
 }
 
-/// Decorative falling snow drawn above the whole app. Never intercepts taps.
-class SnowOverlay extends StatefulWidget {
-  const SnowOverlay({super.key, required this.enabled, required this.child});
+/// Decorative falling snow. Meant to live inside the app background layer
+/// (behind the actual UI), never intercepts taps.
+class SnowLayer extends StatefulWidget {
+  const SnowLayer({super.key, this.enabled = true});
 
   final bool enabled;
-  final Widget child;
 
   @override
-  State<SnowOverlay> createState() => _SnowOverlayState();
+  State<SnowLayer> createState() => _SnowLayerState();
 }
 
-class _SnowOverlayState extends State<SnowOverlay>
+class _SnowLayerState extends State<SnowLayer>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
@@ -29,13 +29,13 @@ class _SnowOverlayState extends State<SnowOverlay>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 12),
+      duration: const Duration(seconds: 14),
     );
     if (widget.enabled) _controller.repeat();
   }
 
   @override
-  void didUpdateWidget(SnowOverlay oldWidget) {
+  void didUpdateWidget(SnowLayer oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.enabled && !_controller.isAnimating) {
       _controller.repeat();
@@ -52,24 +52,17 @@ class _SnowOverlayState extends State<SnowOverlay>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
-    return Stack(
-      textDirection: TextDirection.ltr,
-      children: [
-        widget.child,
-        Positioned.fill(
-          child: IgnorePointer(
-            child: RepaintBoundary(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) => CustomPaint(
-                  painter: _SnowPainter(progress: _controller.value),
-                ),
-              ),
-            ),
+    if (!widget.enabled) return const SizedBox.shrink();
+    return IgnorePointer(
+      child: RepaintBoundary(
+        child: AnimatedBuilder(
+          animation: _controller,
+          builder: (context, _) => CustomPaint(
+            painter: _SnowPainter(progress: _controller.value),
+            child: const SizedBox.expand(),
           ),
         ),
-      ],
+      ),
     );
   }
 }
@@ -113,7 +106,9 @@ class _SnowPainter extends CustomPainter {
           size.width *
           flake.drift;
       final x = (flake.x * size.width + sway) % size.width;
-      final edge = fall < 0.08 ? fall / 0.08 : (fall > 0.9 ? (1 - fall) / 0.1 : 1.0);
+      final edge = fall < 0.08
+          ? fall / 0.08
+          : (fall > 0.9 ? (1 - fall) / 0.1 : 1.0);
       final alpha = (0.35 + flake.radius / 5) * edge.clamp(0.0, 1.0);
       paint.color = Colors.white.withValues(alpha: alpha.clamp(0.0, 0.85));
       canvas.drawCircle(Offset(x, y), flake.radius, paint);

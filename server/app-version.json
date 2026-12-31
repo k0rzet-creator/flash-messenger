@@ -1,13 +1,13 @@
 {
     "android": {
-        "version": "1.1.0",
-        "build": 14,
+        "version": "1.1.1",
+        "build": 15,
         "min_build": 0,
         "url": "/flash-andriod.apk",
         "notes": {
-            "ru": "Material You, свои скругления, подписи статусов, английский язык и необязательные обновления.",
-            "en": "Material You, custom corner radius, custom status words, English UI and optional updates."
+            "ru": "Новый композер как в Telegram: микрофон и отправка в одной кнопке, запись голосовых с отменой и фиксацией, кружки с камерой. Стикеры теперь открываются вместо клавиатуры. Один фон для всего приложения: обычный, в цвет акцента или своя картинка. Свой акцентный цвет, монохромное меню вложений, шапка чата открывает профиль, «Избранное» как отдельный тип чата, снег только на фоне и новогоднее оформление.",
+            "en": "Telegram-style composer: mic and send in one button, voice recording with cancel and lock, round video messages with camera. Stickers now open in place of the keyboard. One background for the whole app: plain, accent-tinted or your own picture. Custom accent colour, monochrome attach menu, tap the chat header to open profile, Saved Messages as its own chat type, snow only in the background and New Year theme."
         },
-        "published_at": "2026-12-30T12:00:00.000Z"
+        "published_at": "2026-12-31T09:00:00.000Z"
     }
 }

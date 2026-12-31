@@ -191,7 +191,7 @@ class SettingsScreen extends ConsumerWidget {
                     subtitle: Text(
                       '${appearance.isMaterialYou ? 'Material You' : 'Flash Dark'} · '
                       '${_accentName(appearance)} · ${appearance.radius.round()} px · '
-                      '${appearance.hasCustomWallpaper ? tr('Свои обои', 'Custom wallpaper') : (appearance.isEnglish ? appearance.wallpaperPreset.id : appearance.wallpaperPreset.name)}',
+                      '${appearance.hasCustomWallpaper ? tr('Свои обои', 'Custom wallpaper') : appearance.wallpaper == 'accent' ? tr('Фон в цвет акцента', 'Accent background') : tr('Обычный фон', 'Plain background')}',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

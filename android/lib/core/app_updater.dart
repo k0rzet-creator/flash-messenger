@@ -6,8 +6,8 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Version of this build. Keep in sync with pubspec.yaml (version: X.Y.Z+build).
-const kAppVersionName = '1.1.0';
-const kAppVersionBuild = 14;
+const kAppVersionName = '1.1.1';
+const kAppVersionBuild = 15;
 
 class AppUpdateInfo {
   const AppUpdateInfo({

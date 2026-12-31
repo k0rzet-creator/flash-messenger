@@ -70,80 +70,34 @@ const themePresets = <ThemePreset>[
     26,
     'default',
   ),
-  ThemePreset('neon', 'Неон', 'Neon', 'dark', '#22D3EE', 22, 'midnight'),
-  ThemePreset('wine', 'Вино', 'Wine', 'dark', '#E11D48', 12, 'rose'),
-  ThemePreset('graphite', 'Графит', 'Graphite', 'dark', '#A1A1AA', 4, 'graphite'),
+  ThemePreset('neon', 'Неон', 'Neon', 'dark', '#22D3EE', 22, 'accent'),
+  ThemePreset('wine', 'Вино', 'Wine', 'dark', '#E11D48', 12, 'accent'),
+  ThemePreset('graphite', 'Графит', 'Graphite', 'dark', '#A1A1AA', 4, 'default'),
 ];
 
-class WallpaperPreset {
-  const WallpaperPreset(this.id, this.name, this.colors);
-
-  final String id;
-  final String name;
-  final List<Color> colors;
+/// Normalizes stored / legacy wallpaper ids. There is a single app-wide
+/// background: the plain app background, an accent-tinted one, or a custom
+/// image picked by the user.
+String normalizeWallpaperId(String? id) {
+  if (id == 'accent' || id == 'custom') return id!;
+  return 'default';
 }
 
-const wallpaperPresets = <WallpaperPreset>[
-  WallpaperPreset('default', 'Без обоев', [
-    Color(0xFF050505),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('midnight', 'Полночь', [
-    Color(0xFF07111F),
-    Color(0xFF13233D),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('sunset', 'Закат', [
-    Color(0xFF24101C),
-    Color(0xFF3A1720),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('forest', 'Лес', [
-    Color(0xFF071712),
-    Color(0xFF10271E),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('ocean', 'Океан', [
-    Color(0xFF061A22),
-    Color(0xFF0B3040),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('violet', 'Сирень', [
-    Color(0xFF160B24),
-    Color(0xFF29113D),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('plum', 'Сливки', [
-    Color(0xFF1A1020),
-    Color(0xFF2B1533),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('graphite', 'Графит', [
-    Color(0xFF151515),
-    Color(0xFF232326),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('aurora', 'Аврора', [
-    Color(0xFF071B1A),
-    Color(0xFF0C3A34),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('rose', 'Роза', [
-    Color(0xFF2A0E1A),
-    Color(0xFF4A1226),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('coffee', 'Кофе', [
-    Color(0xFF1A120B),
-    Color(0xFF2E2115),
-    Color(0xFF050505),
-  ]),
-  WallpaperPreset('steel', 'Сталь', [
-    Color(0xFF0E1318),
-    Color(0xFF1B2733),
-    Color(0xFF050505),
-  ]),
-];
+/// Validates a `#RRGGBB` colour string.
+String? normalizeHexColor(String? value) {
+  if (value == null) return null;
+  final hex = value.trim().replaceFirst('#', '').toUpperCase();
+  if (!RegExp(r'^[0-9A-F]{6}$').hasMatch(hex)) return null;
+  return '#$hex';
+}
+
+/// Soft accent-tinted background derived from the user's main colour.
+List<Color> accentWallpaperColors(Color accent) {
+  final top = Color.lerp(const Color(0xFF101014), accent, 0.34)!;
+  final middle = Color.lerp(const Color(0xFF0B0B10), accent, 0.12)!;
+  final bottom = const Color(0xFF0B0B10);
+  return [top, middle, bottom];
+}
 
 const _unset = Object();
 
@@ -188,10 +142,7 @@ class AppearanceState {
     return Color(int.parse('FF$hex', radix: 16));
   }
 
-  WallpaperPreset get wallpaperPreset => wallpaperPresets.firstWhere(
-    (preset) => preset.id == wallpaper,
-    orElse: () => wallpaperPresets.first,
-  );
+  bool get hasAccentWallpaper => wallpaper == 'accent';
 
   bool get hasCustomWallpaper {
     final path = customWallpaperPath;
@@ -266,8 +217,8 @@ class AppearanceController extends AsyncNotifier<AppearanceState> {
     final language = prefs.getString(_languageKey) == 'en' ? 'en' : 'ru';
     AppLang.set(language);
     return AppearanceState(
-      accentHex: prefs.getString(_accentKey) ?? '#FF2D6F',
-      wallpaper: prefs.getString(_wallpaperKey) ?? 'default',
+      accentHex: normalizeHexColor(prefs.getString(_accentKey)) ?? '#FF2D6F',
+      wallpaper: normalizeWallpaperId(prefs.getString(_wallpaperKey)),
       customWallpaperPath: path == null || path.isEmpty ? null : path,
       textScale: scale.clamp(0.85, 1.35),
       themeStyle: prefs.getString(_themeStyleKey) == 'material_you'
@@ -302,9 +253,11 @@ class AppearanceController extends AsyncNotifier<AppearanceState> {
   }
 
   Future<void> setAccent(String hex) async {
+    final clean = normalizeHexColor(hex);
+    if (clean == null) return;
     final current = state.value ?? const AppearanceState();
-    state = AsyncData(current.copyWith(accentHex: hex));
-    await _save(_accentKey, hex);
+    state = AsyncData(current.copyWith(accentHex: clean));
+    await _save(_accentKey, clean);
   }
 
   Future<void> setThemeStyle(String style) async {
@@ -366,10 +319,12 @@ class AppearanceController extends AsyncNotifier<AppearanceState> {
   }
 
   Future<void> setWallpaper(String id) async {
+    final normalized = normalizeWallpaperId(id);
+    if (normalized == 'custom') return;
     final current = state.value ?? const AppearanceState();
-    state = AsyncData(current.copyWith(wallpaper: id));
+    state = AsyncData(current.copyWith(wallpaper: normalized));
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_wallpaperKey, id);
+    await prefs.setString(_wallpaperKey, normalized);
   }
 
   Future<void> setCustomWallpaper(String path) async {

@@ -343,19 +343,37 @@ export function Composer({
                     >
                         <Icon name="sticker" size={19} />
                     </button>
-                    <button
-                        className={`icon-btn${recording?.mode === "voice" ? " recording" : ""}`}
-                        onClick={() => (recording?.mode === "voice" ? stopRecording(false) : void startRecording("voice"))}
-                        title={recording?.mode === "voice" ? "Отправить голосовое" : "Голосовое сообщение"}
-                        aria-label="Голосовое сообщение"
-                        disabled={!!blocked || (!!recording && recording.mode !== "voice")}
-                    >
-                        <Icon name={recording?.mode === "voice" ? "send" : "mic"} size={19} />
-                    </button>
                 </div>
-                <button className="send-btn" onClick={() => void send()} disabled={!canSend || sending} aria-label="Отправить">
-                    <Icon name="send" size={19} />
-                </button>
+                {canSend || sending ? (
+                    <button
+                        className="send-btn"
+                        onClick={() => void send()}
+                        disabled={!canSend || sending}
+                        title={t("Отправить", "Send")}
+                        aria-label={t("Отправить", "Send")}
+                    >
+                        <Icon name="send" size={19} />
+                    </button>
+                ) : recording?.mode === "voice" ? (
+                    <button
+                        className="send-btn recording"
+                        onClick={() => stopRecording(false)}
+                        title={t("Отправить голосовое", "Send voice message")}
+                        aria-label={t("Отправить голосовое", "Send voice message")}
+                    >
+                        <Icon name="send" size={19} />
+                    </button>
+                ) : (
+                    <button
+                        className="send-btn mic"
+                        onClick={() => void startRecording("voice")}
+                        disabled={!!blocked}
+                        title={t("Голосовое сообщение", "Voice message")}
+                        aria-label={t("Голосовое сообщение", "Voice message")}
+                    >
+                        <Icon name="mic" size={19} />
+                    </button>
+                )}
             </div>
 
             <div className="composer-hint">
@@ -408,10 +426,6 @@ export function Composer({
                     <button className="sheet-item" onClick={() => cameraInput.current?.click()}>
                         <span className="ico"><Icon name="camera" size={19} /></span>
                         Камера
-                    </button>
-                    <button className="sheet-item" onClick={() => void startRecording("video_note")}>
-                        <span className="ico"><Icon name="video" size={19} /></span>
-                        Видеосообщение
                     </button>
                 </Sheet>
             )}

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Flash — открытый мессенджер. Релиз 1.0</title>
-<meta name="description" content="Flash — открытый мессенджер с личными чатами, группами, каналами, звонками и голосовыми. Релиз 1.0. Android, веб и Windows.">
+<title>Flash — открытый мессенджер</title>
+<meta name="description" content="Flash — открытый мессенджер с личными чатами, группами, каналами, звонками и голосовыми. Android, веб и Windows.">
 <meta name="theme-color" content="#ff2d6f">
 <link rel="manifest" href="/manifest.json">
 <link rel="icon" href="/favicon.ico" sizes="any">
@@ -250,7 +250,7 @@
     Flash
   </a>
   <ul class="nav-links">
-    <li><a href="#release">Релиз 1.0</a></li>
+    <li><a href="#release">С Новым годом</a></li>
     <li><a href="#features">Возможности</a></li>
     <li><a href="#security">Безопасность</a></li>
     <li><a href="download.html">Скачать</a></li>
@@ -261,12 +261,12 @@
 
 <header class="hero">
   <div class="hero-content">
-    <div class="hero-eyebrow"><span class="pulse"></span> Релиз 1.0 · декабрь 2026</div>
+    <div class="hero-eyebrow"><span class="pulse"></span> С Новым годом!</div>
     <h1>Мессенджер,<br>который мы<br><span class="accent">сделали сами.</span></h1>
-    <p class="hero-sub"><strong>Flash</strong> — открытый мессенджер. Полгода разработки, и вот вышла первая стабильная версия: личные чаты, группы, каналы, звонки, голосовые и кружки. Пользуйтесь официальным сервером или поднимите свой.</p>
+    <p class="hero-sub"><strong>Flash</strong> — открытый мессенджер. Личные чаты, группы, каналы, звонки, голосовые и кружки. Пользуйтесь официальным сервером или поднимите свой.</p>
     <div class="hero-actions">
-      <a href="download.html" class="btn-primary">Скачать 1.0 →</a>
-      <a href="#release" class="btn-ghost">Что нового?</a>
+      <a href="download.html" class="btn-primary">Скачать →</a>
+      <a href="#release" class="btn-ghost">С Новым годом!</a>
     </div>
   </div>
   <div class="hero-visual">
@@ -318,12 +318,12 @@
 
 <section id="release" class="release-section">
   <div class="release-card">
-    <div class="section-tag">Релиз 1.0</div>
-    <h2>Наконец-то <span class="accent">1.0</span></h2>
-    <p>Спустя полгода разработки Flash дорос до первой стабильной версии. За это время появились группы и каналы, голосовые сообщения, кружки, аудио- и видеозвонки, стили имён, обои, «Избранное», поиск по переписке и ещё много мелочей, из которых и складывается нормальный мессенджер.</p>
-    <p><strong>Но впереди ещё много обновлений.</strong> Мы продолжаем работать над связью, удобством и тем, что пока просится под капот. Спасибо, что пользуетесь Flash и помогаете находить ошибки.</p>
+    <div class="section-tag">Праздник</div>
+    <h2>С Новым <span class="accent">годом!</span></h2>
+    <p>Пусть новый год принесёт больше тёплых сообщений, хороших новостей и поводов собраться с близкими — в жизни и в любимых чатах.</p>
+    <p><strong>Flash всегда под рукой.</strong> Спасибо, что пользуетесь им и помогаете делать его лучше.</p>
     <div class="release-meta">
-      <a href="download.html">Скачать 1.0</a>
+      <a href="download.html">Скачать</a>
       <span>Android</span>
       <span>Веб</span>
       <span>Windows</span>
@@ -422,6 +422,35 @@
   window.addEventListener("pageshow", () => {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
+</script>
+<!-- Новогодний снег: с 25 декабря по 5 января -->
+<style>
+  .ny-snow { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 9999; }
+  .ny-snow i { position: absolute; top: -12px; border-radius: 50%; background: #fff; animation: ny-fall linear infinite; will-change: transform; }
+  @keyframes ny-fall { 0% { transform: translate3d(0,-12px,0); } 50% { transform: translate3d(var(--d,0px),52vh,0); } 100% { transform: translate3d(0,105vh,0); } }
+  @media (prefers-reduced-motion: reduce) { .ny-snow { display: none; } }
+</style>
+<script>
+(function () {
+  var now = new Date(), m = now.getMonth() + 1, d = now.getDate();
+  if (!((m === 12 && d >= 25) || (m === 1 && d <= 5))) return;
+  var layer = document.createElement("div");
+  layer.className = "ny-snow";
+  layer.setAttribute("aria-hidden", "true");
+  for (var i = 0; i < 46; i++) {
+    var f = document.createElement("i");
+    var size = 1.5 + Math.random() * 3.5;
+    f.style.left = (Math.random() * 100) + "vw";
+    f.style.width = size + "px";
+    f.style.height = size + "px";
+    f.style.opacity = (0.35 + Math.random() * 0.5).toFixed(2);
+    f.style.animationDuration = (7 + Math.random() * 9).toFixed(1) + "s";
+    f.style.animationDelay = (-Math.random() * 14).toFixed(1) + "s";
+    f.style.setProperty("--d", ((Math.random() - 0.5) * 90).toFixed(0) + "px");
+    layer.appendChild(f);
+  }
+  document.body.appendChild(layer);
+})();
 </script>
 </body>
 </html>

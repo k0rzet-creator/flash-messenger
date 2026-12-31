@@ -7,7 +7,7 @@ import 'router.dart';
 import 'screens/call_overlay.dart';
 import 'screens/first_run_splash.dart';
 import 'state/appearance_controller.dart';
-import 'widgets/snow_overlay.dart';
+import 'widgets/app_background.dart';
 import 'widgets/update_prompt.dart';
 
 class FlashApp extends ConsumerWidget {
@@ -32,24 +32,20 @@ class FlashApp extends ConsumerWidget {
       themeMode: ThemeMode.dark,
       routerConfig: router,
       builder: (context, child) {
-        final content = UpdatePromptHost(
-          child: CallOverlayHost(
-            child: child ?? const SizedBox.shrink(),
+        final content = AppBackground(
+          child: UpdatePromptHost(
+            child: CallOverlayHost(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
         final splash = FirstRunSplash(child: content);
-        final showSnow =
-            isSnowSeason() && (appearance?.snow ?? true);
-        final Widget withSnow = SnowOverlay(
-          enabled: showSnow,
-          child: splash,
-        );
-        if ((textScale - 1).abs() < 0.01) return withSnow;
+        if ((textScale - 1).abs() < 0.01) return splash;
         return MediaQuery(
           data: MediaQuery.of(
             context,
           ).copyWith(textScaler: TextScaler.linear(textScale)),
-          child: withSnow,
+          child: splash,
         );
       },
     );

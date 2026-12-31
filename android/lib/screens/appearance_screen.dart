@@ -74,7 +74,7 @@ class AppearanceScreen extends ConsumerWidget {
         children: [
           _Preview(
             accent: accent,
-            wallpaper: appearance.wallpaperPreset,
+            wallpaperId: appearance.wallpaper,
             customWallpaper: appearance.hasCustomWallpaper ? customPath : null,
             radius: appearance.radius,
             materialYou: appearance.isMaterialYou,
@@ -168,6 +168,23 @@ class AppearanceScreen extends ConsumerWidget {
                           appearance.accentHex.toUpperCase(),
                       onTap: () => controller.setAccent(preset.hex),
                     ),
+                  _CustomAccentSwatch(
+                    hex: appearance.accentHex,
+                    selected: !accentPresets.any(
+                      (preset) =>
+                          preset.hex.toUpperCase() ==
+                          appearance.accentHex.toUpperCase(),
+                    ),
+                    onTap: () async {
+                      final picked = await showDialog<String>(
+                        context: context,
+                        builder: (_) => _CustomColorDialog(
+                          initialHex: appearance.accentHex,
+                        ),
+                      );
+                      if (picked != null) await controller.setAccent(picked);
+                    },
+                  ),
                 ],
               ),
             ],
@@ -258,46 +275,53 @@ class AppearanceScreen extends ConsumerWidget {
           const SizedBox(height: 14),
           _AppearanceSection(
             icon: Icons.wallpaper_rounded,
-            title: tr('Обои чата', 'Chat wallpaper'),
+            title: tr('Фон приложения', 'App background'),
             description: tr(
-              'Фон за сообщениями в диалогах. Выберите готовый или загрузите свою картинку.',
-              'Background behind messages in chats. Pick a preset or upload your own image.',
+              'Один фон для всего приложения: чаты, настройки, профиль. Обычный, в цвет акцента или своя картинка.',
+              'One background for the whole app: chats, settings, profile. Plain, accent-tinted or your own picture.',
             ),
             children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => _pickWallpaper(context, ref),
-                  icon: const Icon(Icons.add_photo_alternate_rounded, size: 18),
-                  label: Text(
-                    customPath == null
-                        ? tr('Загрузить свои', 'Upload custom')
-                        : tr('Заменить свои', 'Replace custom'),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              GridView.count(
-                crossAxisCount: 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                childAspectRatio: 0.95,
+              Row(
                 children: [
-                  _CustomWallpaperTile(
-                    imagePath: customPath,
-                    selected: appearance.hasCustomWallpaper,
-                    onTap: () => _pickWallpaper(context, ref),
-                  ),
-                  for (final preset in wallpaperPresets)
-                    _WallpaperTile(
-                      preset: preset,
-                      selected:
-                          !appearance.hasCustomWallpaper &&
-                          preset.id == appearance.wallpaper,
-                      onTap: () => controller.setWallpaper(preset.id),
+                  Expanded(
+                    child: _WallpaperOption(
+                      label: tr('Обычный', 'Plain'),
+                      selected: appearance.wallpaper == 'default',
+                      onTap: () => controller.setWallpaper('default'),
+                      child: ColoredBox(
+                        color: appearance.isMaterialYou
+                            ? scheme.surface
+                            : FlashColors.bg,
+                      ),
                     ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _WallpaperOption(
+                      label: tr('В цвет акцента', 'Accent tint'),
+                      selected: appearance.wallpaper == 'accent',
+                      onTap: () => controller.setWallpaper('accent'),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: accentWallpaperColors(accent),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _WallpaperOption(
+                      label: tr('Свои обои', 'Custom'),
+                      selected: appearance.hasCustomWallpaper,
+                      onTap: () => _pickWallpaper(context, ref),
+                      imagePath: customPath,
+                      child: const SizedBox.shrink(),
+                    ),
+                  ),
                 ],
               ),
               if (customPath != null && customPath.isNotEmpty) ...[
@@ -305,10 +329,12 @@ class AppearanceScreen extends ConsumerWidget {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: () => controller.removeCustomWallpaper(),
+                    onPressed: () async {
+                      await controller.removeCustomWallpaper();
+                    },
                     icon: const Icon(Icons.delete_outline_rounded, size: 18),
                     label: Text(
-                      tr('Удалить свои обои', 'Remove custom wallpaper'),
+                      tr('Удалить свою картинку', 'Remove custom picture'),
                     ),
                   ),
                 ),
@@ -695,124 +721,84 @@ class _AccentSwatch extends StatelessWidget {
   }
 }
 
-class _WallpaperTile extends StatelessWidget {
-  const _WallpaperTile({
-    required this.preset,
+class _WallpaperOption extends StatelessWidget {
+  const _WallpaperOption({
+    required this.label,
     required this.selected,
     required this.onTap,
+    required this.child,
+    this.imagePath,
   });
 
-  final WallpaperPreset preset;
+  final String label;
   final bool selected;
   final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _WallpaperFrame(
-      selected: selected,
-      onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: preset.colors,
-          ),
-        ),
-        child: Align(
-          alignment: Alignment.bottomCenter,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              preset.name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-                shadows: [Shadow(blurRadius: 4, color: Colors.black)],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CustomWallpaperTile extends StatelessWidget {
-  const _CustomWallpaperTile({
-    required this.imagePath,
-    required this.selected,
-    required this.onTap,
-  });
-
+  final Widget child;
   final String? imagePath;
-  final bool selected;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final path = imagePath;
     final file = path == null || path.isEmpty ? null : File(path);
-    if (file == null || !file.existsSync()) {
-      return _WallpaperFrame(
-        selected: selected,
-        onTap: onTap,
-        child: ColoredBox(
-          color: scheme.surfaceContainerHigh,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.add_photo_alternate_rounded,
-                color: scheme.onSurfaceVariant,
-                size: 26,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                tr('Свои обои', 'Custom wallpaper'),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return _WallpaperFrame(
-      selected: selected,
+    final hasImage = file != null && file.existsSync();
+    return GestureDetector(
       onTap: onTap,
-      child: Stack(
-        fit: StackFit.expand,
+      child: Column(
         children: [
-          Image.file(file, fit: BoxFit.cover, cacheWidth: 360),
-          const DecoratedBox(
+          Container(
+            height: 96,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.transparent, Color(0x99000000)],
+              color: scheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(
+                (FlashTheme.radiusOf(context) + 2).clamp(10, 24).toDouble(),
+              ),
+              border: Border.all(
+                color: selected
+                    ? scheme.primary
+                    : scheme.outlineVariant.withValues(alpha: 0.25),
+                width: selected ? 2 : 1,
               ),
             ),
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (hasImage)
+                  Image.file(file, fit: BoxFit.cover, cacheWidth: 320)
+                else
+                  child,
+                if (!hasImage && imagePath == null)
+                  Center(
+                    child: Icon(
+                      Icons.add_photo_alternate_rounded,
+                      color: scheme.onSurfaceVariant,
+                      size: 26,
+                    ),
+                  ),
+                if (selected)
+                  const Positioned(
+                    right: 6,
+                    top: 6,
+                    child: Icon(
+                      Icons.check_circle_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    ),
+                  ),
+              ],
+            ),
           ),
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: Padding(
-              padding: const EdgeInsets.all(8),
-              child: Text(
-                tr('Свои', 'Custom'),
-                style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: Colors.white,
-                ),
-              ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              color: selected ? scheme.onSurface : scheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -821,53 +807,227 @@ class _CustomWallpaperTile extends StatelessWidget {
   }
 }
 
-class _WallpaperFrame extends StatelessWidget {
-  const _WallpaperFrame({
+class _CustomAccentSwatch extends StatelessWidget {
+  const _CustomAccentSwatch({
+    required this.hex,
     required this.selected,
     required this.onTap,
-    required this.child,
   });
 
+  final String hex;
   final bool selected;
   final VoidCallback onTap;
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(
-            (FlashTheme.radiusOf(context) + 4).clamp(10, 28).toDouble(),
+    final custom = normalizeHexColor(hex) ?? '#FF2D6F';
+    final color = Color(int.parse('FF${custom.substring(1)}', radix: 16));
+    return Tooltip(
+      message: tr('Свой цвет', 'Custom colour'),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: selected
+                ? null
+                : const SweepGradient(
+                    colors: [
+                      Color(0xFFFF3B30),
+                      Color(0xFFFFCC00),
+                      Color(0xFF34C759),
+                      Color(0xFF32ADE6),
+                      Color(0xFF5856D6),
+                      Color(0xFFFF2D95),
+                      Color(0xFFFF3B30),
+                    ],
+                  ),
+            color: selected ? color : null,
+            border: Border.all(
+              color: selected
+                  ? scheme.onSurface
+                  : scheme.outlineVariant.withValues(alpha: 0.5),
+              width: selected ? 1.5 : 1,
+            ),
           ),
-          border: Border.all(
-            color: selected
-                ? scheme.primary
-                : scheme.outlineVariant.withValues(alpha: 0.25),
-            width: selected ? 2 : 1,
+          child: Center(
+            child: Container(
+              width: selected ? 20 : 28,
+              height: selected ? 20 : 28,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected
+                    ? Colors.white
+                    : scheme.surface.withValues(alpha: 0.88),
+              ),
+              child: Icon(
+                selected ? Icons.check_rounded : Icons.colorize_rounded,
+                size: 16,
+                color: Colors.black,
+              ),
+            ),
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
+      ),
+    );
+  }
+}
+
+/// Compact HSV colour picker: hue bar + saturation / brightness sliders and
+/// a hex field, so any accent colour can be chosen.
+class _CustomColorDialog extends StatefulWidget {
+  const _CustomColorDialog({required this.initialHex});
+
+  final String initialHex;
+
+  @override
+  State<_CustomColorDialog> createState() => _CustomColorDialogState();
+}
+
+class _CustomColorDialogState extends State<_CustomColorDialog> {
+  late HSVColor _hsv;
+  late final TextEditingController _hexController;
+
+  @override
+  void initState() {
+    super.initState();
+    final hex = normalizeHexColor(widget.initialHex) ?? '#FF2D6F';
+    _hsv = HSVColor.fromColor(
+      Color(int.parse('FF${hex.substring(1)}', radix: 16)),
+    );
+    _hexController = TextEditingController(text: _hexOnly(hex));
+  }
+
+  @override
+  void dispose() {
+    _hexController.dispose();
+    super.dispose();
+  }
+
+  String _hexOnly(String value) => value.replaceFirst('#', '').toUpperCase();
+
+  String _hexOf(Color c) {
+    int ch(double v) => (v * 255).round().clamp(0, 255);
+    final r = ch(c.r).toRadixString(16).padLeft(2, '0');
+    final g = ch(c.g).toRadixString(16).padLeft(2, '0');
+    final b = ch(c.b).toRadixString(16).padLeft(2, '0');
+    return '#$r$g$b'.toUpperCase();
+  }
+
+  String get _currentHex => _hexOf(_hsv.toColor());
+
+  void _setHsv(HSVColor value) {
+    setState(() => _hsv = value);
+    _hexController.text = _hexOnly(_hexOf(value.toColor()));
+  }
+
+  void _fromHex(String value) {
+    final clean = normalizeHexColor('#${_hexOnly(value)}');
+    if (clean == null) return;
+    final color = Color(int.parse('FF${clean.substring(1)}', radix: 16));
+    final hsv = HSVColor.fromColor(color);
+    // Keep the current hue when the user picks black / white / grey.
+    final keepHue = hsv.saturation == 0 || hsv.value == 0;
+    setState(() {
+      _hsv = keepHue ? _hsv.withSaturation(hsv.saturation).withValue(hsv.value) : hsv;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final preview = _hsv.toColor();
+    final pureHue = HSVColor.fromAHSV(1, _hsv.hue, 1, 1).toColor();
+    return AlertDialog(
+      title: Text(tr('Свой цвет', 'Custom colour')),
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            child,
-            if (selected)
-              const Positioned(
-                right: 7,
-                top: 7,
-                child: Icon(
-                  Icons.check_circle_rounded,
-                  size: 18,
-                  color: Colors.white,
+            Center(
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: BoxDecoration(
+                  color: preview,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: scheme.outlineVariant.withValues(alpha: 0.4),
+                  ),
                 ),
               ),
+            ),
+            const SizedBox(height: 16),
+            Text(tr('Оттенок', 'Hue'), style: const TextStyle(fontSize: 12)),
+            SizedBox(
+              height: 30,
+              child: SliderTheme(
+                data: SliderTheme.of(context).copyWith(
+                  trackHeight: 12,
+                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
+                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 16),
+                ),
+                child: Slider(
+                  value: _hsv.hue.clamp(0, 360).toDouble(),
+                  min: 0,
+                  max: 360,
+                  onChanged: (v) => _setHsv(_hsv.withHue(v)),
+                  activeColor: pureHue,
+                  inactiveColor: pureHue,
+                ),
+              ),
+            ),
+            Text(tr('Насыщенность', 'Saturation'), style: const TextStyle(fontSize: 12)),
+            SizedBox(
+              height: 30,
+              child: Slider(
+                value: _hsv.saturation.clamp(0, 1).toDouble(),
+                onChanged: (v) =>
+                    _setHsv(_hsv.withSaturation(v.clamp(0, 1).toDouble())),
+                activeColor: preview,
+              ),
+            ),
+            Text(tr('Яркость', 'Brightness'), style: const TextStyle(fontSize: 12)),
+            SizedBox(
+              height: 30,
+              child: Slider(
+                value: _hsv.value.clamp(0, 1).toDouble(),
+                onChanged: (v) =>
+                    _setHsv(_hsv.withValue(v.clamp(0, 1).toDouble())),
+                activeColor: preview,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _hexController,
+              maxLength: 6,
+              textCapitalization: TextCapitalization.characters,
+              decoration: InputDecoration(
+                labelText: tr('HEX', 'HEX'),
+                prefixText: '#',
+                counterText: '',
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: _fromHex,
+            ),
           ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(tr('Отмена', 'Cancel')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_currentHex),
+          child: Text(tr('Готово', 'Done')),
+        ),
+      ],
     );
   }
 }
@@ -875,14 +1035,14 @@ class _WallpaperFrame extends StatelessWidget {
 class _Preview extends StatelessWidget {
   const _Preview({
     required this.accent,
-    required this.wallpaper,
+    required this.wallpaperId,
     required this.customWallpaper,
     required this.radius,
     required this.materialYou,
   });
 
   final Color accent;
-  final WallpaperPreset wallpaper;
+  final String wallpaperId;
   final String? customWallpaper;
   final double radius;
   final bool materialYou;
@@ -893,6 +1053,12 @@ class _Preview extends StatelessWidget {
     final customFile = custom == null || custom.isEmpty ? null : File(custom);
     final hasCustom = customFile != null && customFile.existsSync();
     final scheme = Theme.of(context).colorScheme;
+    final bgColors = wallpaperId == 'accent'
+        ? accentWallpaperColors(accent)
+        : [
+            materialYou ? scheme.surface : FlashColors.bg,
+            materialYou ? scheme.surface : FlashColors.bg,
+          ];
     final bubbleRadius = materialYou
         ? radius.clamp(12, 26).toDouble()
         : radius.clamp(6, 20).toDouble();
@@ -913,7 +1079,7 @@ class _Preview extends StatelessWidget {
               : LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: wallpaper.colors,
+                  colors: bgColors,
                 ),
           border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.3)),
           borderRadius: BorderRadius.circular(
