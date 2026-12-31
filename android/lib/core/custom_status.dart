@@ -1,14 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-const statusPresets = <String>[
-  'В сети',
-  'Ушёл кодить',
-  'Ем шаурму',
-  'Слушаю музыку',
-  'На встрече',
-  'Не беспокоить',
-];
-
 /// Custom status is a local-only setting: it is never uploaded to the server.
 class CustomStatus {
   static const _key = 'flash_custom_status';

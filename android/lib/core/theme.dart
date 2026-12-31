@@ -279,9 +279,12 @@ abstract final class FlashTheme {
   /// Material You / Material 3: dynamic tonal palette generated from the
   /// accent seed, large rounded shapes and pill buttons.
   static ThemeData _materialYou({required Color accent, required double radius}) {
+    // Slightly lowered contrast keeps Material You calm and easy on the eyes
+    // instead of the harsh pastel-on-black look of the default tonal scheme.
     final scheme = ColorScheme.fromSeed(
       seedColor: accent,
       brightness: Brightness.dark,
+      contrastLevel: -0.35,
     );
     final base = ThemeData(
       useMaterial3: true,

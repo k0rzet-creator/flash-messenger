@@ -2,15 +2,6 @@ import { useEffect, useState } from "react";
 
 const KEY = "flash_custom_status";
 const EVENT = "flash:status";
-export const STATUS_PRESETS = [
-    "В сети",
-    "Ушёл кодить",
-    "Ем шаурму",
-    "Слушаю музыку",
-    "На встрече",
-    "Не беспокоить",
-];
-
 export function getCustomStatus(): string {
     try {
         return localStorage.getItem(KEY) || "";

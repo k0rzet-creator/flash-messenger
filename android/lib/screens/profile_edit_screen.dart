@@ -249,23 +249,6 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
               helperText: 'Виден только на вашем экране',
             ),
           ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: statusPresets
-                .map(
-                  (preset) => ActionChip(
-                    label: Text(preset),
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _status.text = preset;
-                          }),
-                  ),
-                )
-                .toList(),
-          ),
           const SizedBox(height: 8),
           const Text(
             'Стиль имени',

@@ -5,7 +5,7 @@ import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, Modal } from "../components/ui";
 import { UserName } from "../components/UserName";
 import { NAME_STYLES, nameStylePreview } from "../lib/nameStyles";
-import { getCustomStatus, setCustomStatus, STATUS_PRESETS } from "../lib/customStatus";
+import { getCustomStatus, setCustomStatus } from "../lib/customStatus";
 import { api } from "../lib/api";
 import { translateError } from "../lib/errors";
 import { disablePush, enablePush, pushPermission, pushSupported } from "../lib/push";
@@ -355,21 +355,6 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                                 setCustomStatus(e.target.value);
                             }}
                         />
-                        <div className="status-presets">
-                            {STATUS_PRESETS.map((preset) => (
-                                <button
-                                    key={preset}
-                                    type="button"
-                                    className="name-style-chip"
-                                    onClick={() => {
-                                        setCustomStatusValue(preset);
-                                        setCustomStatus(preset);
-                                    }}
-                                >
-                                    {preset}
-                                </button>
-                            ))}
-                        </div>
                         <span className="form-hint">Виден только на вашем экране</span>
                     </div>
                     <div className="field">

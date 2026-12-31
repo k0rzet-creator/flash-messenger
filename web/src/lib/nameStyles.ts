@@ -6,19 +6,20 @@ export interface NameStyle {
     colors: [string, string, ...string[]];
 }
 
+// Soft, low-saturation gradients. IDs stay stable for existing profiles.
 export const NAME_STYLES: NameStyle[] = [
-    { id: "aurora", label: "Аврора", colors: ["#4facfe", "#a855f7"] },
-    { id: "sunset", label: "Закат", colors: ["#ff7a18", "#ff2d6f"] },
-    { id: "ocean", label: "Океан", colors: ["#22d3ee", "#2563eb"] },
-    { id: "fire", label: "Огонь", colors: ["#f97316", "#ef4444", "#facc15"] },
-    { id: "candy", label: "Карамель", colors: ["#f472b6", "#a78bfa"] },
-    { id: "mint", label: "Мята", colors: ["#34d399", "#06b6d4"] },
-    { id: "gold", label: "Золото", colors: ["#fde047", "#f59e0b", "#d97706"] },
-    { id: "neon", label: "Неон", colors: ["#22ff88", "#00e5ff", "#c084fc"] },
-    { id: "ice", label: "Лёд", colors: ["#e0f2fe", "#7dd3fc", "#38bdf8"] },
-    { id: "rainbow", label: "Радуга", colors: ["#ff4d4d", "#ffb020", "#37d67a", "#2f9bff", "#b15cff"] },
-    { id: "rose", label: "Роза", colors: ["#fb7185", "#e11d48"] },
-    { id: "violet", label: "Фиалка", colors: ["#c084fc", "#7c3aed"] },
+    { id: "aurora", label: "Аврора", colors: ["#7fb3e8", "#b9a3e3"] },
+    { id: "sunset", label: "Закат", colors: ["#f29b7e", "#e87a90"] },
+    { id: "ocean", label: "Океан", colors: ["#5ba7c9", "#3d7ea6"] },
+    { id: "fire", label: "Терракота", colors: ["#e39a7b", "#c9755a"] },
+    { id: "candy", label: "Карамель", colors: ["#f2a7b5", "#e8b98f"] },
+    { id: "mint", label: "Мята", colors: ["#7ccbb0", "#55a99a"] },
+    { id: "gold", label: "Золото", colors: ["#e5c687", "#c7a25e"] },
+    { id: "neon", label: "Изумруд", colors: ["#55b79a", "#2f8f83"] },
+    { id: "ice", label: "Лёд", colors: ["#b7d2e8", "#86a9cc"] },
+    { id: "rainbow", label: "Перламутр", colors: ["#e7b7c2", "#e7c99a", "#a9cdb0", "#9fbede", "#c4b3e3"] },
+    { id: "rose", label: "Роза", colors: ["#e39ba4", "#c4707f"] },
+    { id: "violet", label: "Фиалка", colors: ["#b9a4de", "#8e7bc4"] },
 ];
 
 const STYLE_MAP = new Map(NAME_STYLES.map((style) => [style.id, style]));
