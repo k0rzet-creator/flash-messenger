@@ -13,6 +13,7 @@ import {
     getActiveServer,
 } from "../lib/session";
 import { translateError } from "../lib/errors";
+import { useT } from "../lib/i18n";
 import { BrandLogo, Icon } from "../components/Icons";
 import { Avatar, ContextMenu, Modal, useContextMenu } from "../components/ui";
 
@@ -58,6 +59,7 @@ export function AuthScreen() {
     const sessionNotice = useStore((s) => s.sessionNotice);
     const activeServer = servers.find((s) => s.id === activeServerId) || null;
 
+    const t = useT();
     const [mode, setMode] = useState<"login" | "register">("login");
     const [step, setStep] = useState(1);
     const [username, setUsername] = useState("");
@@ -161,39 +163,49 @@ export function AuthScreen() {
                 </div>
                 <div className="auth-hero-copy">
                     <h1>
-                        Общение без
+                        {t("Общение без", "Communication without")}
                         <br />
-                        лишнего шума.
+                        {t("лишнего шума.", "the extra noise.")}
                     </h1>
                     <p>
-                        Свой сервер, шифрование сообщений и никакой рекламы. Flash - это мессенджер,
-                        который принадлежит тебе.
+                        {t(
+                            "Свой сервер, шифрование сообщений и никакой рекламы. Flash - это мессенджер, который принадлежит тебе.",
+                            "Your own server, message encryption and no ads. Flash is a messenger that belongs to you."
+                        )}
                     </p>
                     <div className="hero-points">
                         <span className="hero-point">
                             <Icon name="lock" size={14} /> AES-256-GCM
                         </span>
                         <span className="hero-point">
-                            <Icon name="server" size={14} /> свои серверы
+                            <Icon name="server" size={14} /> {t("свои серверы", "your own servers")}
                         </span>
                         <span className="hero-point">
-                            <Icon name="eye" size={14} /> ноль трекеров
+                            <Icon name="eye" size={14} /> {t("ноль трекеров", "zero trackers")}
                         </span>
                     </div>
                 </div>
-                <div className="auth-hero-foot">Flash Messenger · открытый исходный код</div>
+                <div className="auth-hero-foot">
+                    Flash Messenger · {t("открытый исходный код", "open source")}
+                </div>
             </aside>
 
             <main className="auth-panel">
                 <form className="auth-card" onSubmit={onSubmit}>
                     <div>
-                        <h2>{mode === "login" ? "С возвращением" : step === 1 ? "Создать аккаунт" : "Почти готово"}</h2>
+                        <h2>
+                            {mode === "login"
+                                ? t("С возвращением", "Welcome back")
+                                : step === 1
+                                  ? t("Создать аккаунт", "Create account")
+                                  : t("Почти готово", "Almost there")}
+                        </h2>
                         <p className="sub" style={{ marginTop: 6 }}>
                             {mode === "login"
-                                ? "Войди, чтобы продолжить общение"
+                                ? t("Войди, чтобы продолжить общение", "Sign in to keep chatting")
                                 : step === 1
-                                  ? "Придумай ник и пароль"
-                                  : "Расскажи немного о себе"}
+                                  ? t("Придумай ник и пароль", "Pick a username and password")
+                                  : t("Расскажи немного о себе", "Tell us a little about yourself")}
                         </p>
                     </div>
 
@@ -352,7 +364,13 @@ export function AuthScreen() {
                     <p className="form-error">{error}</p>
 
                     <button className="btn btn-primary btn-block" style={{ minHeight: 50 }} disabled={busy}>
-                        {busy ? "Подключение…" : mode === "login" ? "Войти" : step === 1 ? "Далее" : "Создать аккаунт"}
+                        {busy
+                            ? t("Подключение…", "Connecting…")
+                            : mode === "login"
+                              ? t("Войти", "Sign in")
+                              : step === 1
+                                ? t("Далее", "Next")
+                                : t("Создать аккаунт", "Create account")}
                     </button>
 
                     {step === 2 && (

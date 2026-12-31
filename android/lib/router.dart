@@ -8,6 +8,7 @@ import 'screens/chat_info_screen.dart';
 import 'screens/chat_screen.dart';
 import 'screens/create_chat_screen.dart';
 import 'screens/home_shell.dart';
+import 'screens/language_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/profile_edit_screen.dart';
 import 'screens/register_screen.dart';
@@ -68,6 +69,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: 'appearance',
             builder: (_, _) => const AppearanceScreen(),
+          ),
+          GoRoute(
+            path: 'language',
+            builder: (_, _) => const LanguageScreen(),
           ),
           GoRoute(
             path: 'sessions',

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../core/user_name_style.dart';
 import '../models/chat.dart';
 import '../models/user.dart';
 import '../state/app_controller.dart';
+import '../state/appearance_controller.dart';
 import '../state/call_controller.dart';
 import '../state/presence.dart';
 import '../state/chats_controller.dart';
@@ -118,6 +120,8 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
     final isMe = user != null && me != null && user.id == me.id;
     final online = user != null && presence.contains(user.id);
     final avatarUrl = profile?.resolveFileUrl(user?.avatarUrl);
+    final appearance =
+        ref.watch(appearanceProvider).value ?? const AppearanceState();
 
     return Scaffold(
       appBar: AppBar(
@@ -125,7 +129,7 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          tooltip: 'Назад',
+          tooltip: tr('Назад', 'Back'),
           onPressed: () {
             if (context.canPop()) {
               context.pop();
@@ -231,10 +235,10 @@ class _UserProfileScreenState extends ConsumerState<UserProfileScreen> {
                   Center(
                     child: Text(
                       isMe
-                          ? 'Это вы'
+                          ? tr('Это вы', 'This is you')
                           : online
-                          ? 'в сети'
-                          : 'не в сети',
+                          ? appearance.onlineText('в сети', 'online')
+                          : appearance.awayText('не в сети', 'offline'),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: online

@@ -3378,3 +3378,281 @@ body.flash-party .app {
     0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
     30% { transform: translateY(-4px); opacity: 1; }
 }
+
+/* ==========================================================================
+   Custom radius (personalization): applied to all main surfaces
+   ========================================================================== */
+.sidebar,
+.chat-pane,
+.auth-card,
+.modal,
+.settings-modal,
+.sheet-item,
+.settings-row,
+.server-item,
+.server-status,
+.wallpaper-item,
+.wallpaper-upload,
+.wallpaper-thumb,
+.chat-tile,
+.msg-bubble,
+.composer,
+.composer-box,
+.chat-header,
+.input,
+.textarea,
+.btn,
+.search-wrap,
+.search-wrap input,
+.search-tabs button,
+.context-menu,
+.toast,
+.reply-bar,
+.sticker-picker,
+.sticker-pack,
+.media-viewer-frame,
+.profile-modal,
+.create-modal,
+.settings-nav button,
+.modal-head {
+    border-radius: var(--ui-radius, 16px) !important;
+}
+
+.chat-tile,
+.server-item,
+.sheet-item,
+.settings-row,
+.btn,
+.input,
+.textarea,
+.search-wrap {
+    border-radius: var(--ui-radius, 16px) !important;
+}
+
+/* ==========================================================================
+   Material You (Material 3) extras
+   ========================================================================== */
+html.material-you .btn-primary,
+html.material-you .badge,
+html.material-you .send-btn,
+html.material-you .fab,
+html.material-you .icon-btn.accent {
+    color: var(--accent-contrast) !important;
+}
+
+html.material-you .chat-header,
+html.material-you .composer {
+    background: color-mix(in srgb, var(--surface) 82%, transparent) !important;
+}
+
+html.material-you .msg-bubble.mine,
+html.material-you .msg-bubble.out {
+    color: var(--accent-contrast) !important;
+}
+
+html.material-you .settings-nav button.active,
+html.material-you .theme-toggle button.active {
+    background: var(--accent-soft) !important;
+    color: var(--accent) !important;
+}
+
+/* ==========================================================================
+   Appearance: style presets, custom colour, radius slider, language switch
+   ========================================================================== */
+.theme-presets {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+}
+
+.theme-preset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface-high);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.theme-preset:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-higher);
+}
+
+.theme-preset.active {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent) inset;
+}
+
+.theme-preset-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    flex: none;
+    box-shadow: 0 0 0 2px var(--border-strong);
+}
+
+.theme-preset-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.theme-preset-preview {
+    width: 26px;
+    height: 18px;
+    border-radius: 6px;
+    flex: none;
+    border: 1px solid var(--border-strong);
+    background: linear-gradient(135deg, #15151c 50%, #ff2d6f 50%);
+}
+
+.theme-preset-preview[data-theme="light"] {
+    background: linear-gradient(135deg, #f3f3f7 50%, #ff2d6f 50%);
+}
+
+.theme-preset-preview[data-theme="material_you"] {
+    background: linear-gradient(135deg, #1b1b1f 50%, #d0bcff 50%);
+}
+
+.swatch-custom {
+    position: relative;
+    overflow: hidden;
+    background: conic-gradient(#ff2d6f, #eab308, #22c55e, #22d3ee, #8b5cf6, #ff2d6f);
+    cursor: pointer;
+}
+
+.swatch-custom input {
+    position: absolute;
+    inset: -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 8px);
+    opacity: 0;
+    cursor: pointer;
+}
+
+.range {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.radius-presets {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+}
+
+.field {
+    margin-bottom: 20px;
+}
+
+.field > label {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.field .input {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.field .form-hint {
+    margin: 0 0 8px;
+}
+
+html.material-you .theme-preset,
+html.material-you .wallpaper-item,
+html.material-you .settings-nav button,
+html.material-you .sheet-item {
+    border-radius: var(--ui-radius, 16px) !important;
+}
+
+html.material-you .btn,
+html.material-you .icon-btn,
+html.material-you .search-tabs button,
+html.material-you .send-btn {
+    border-radius: var(--radius-pill) !important;
+}
+
+html.material-you .sidebar,
+html.material-you .chat-pane,
+html.material-you .chat-header {
+    border-radius: 0 !important;
+}
+
+html.material-you .auth-card,
+html.material-you .modal {
+    border-radius: var(--radius-xl, 28px) !important;
+}
+
+/* Settings groups (Appearance / Language tabs) */
+.settings-group {
+    padding: 14px 0 18px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.settings-group:last-of-type {
+    border-bottom: none;
+}
+.settings-group-title {
+    margin: 0 0 2px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text);
+}
+.settings-group .form-hint {
+    margin: 0 0 8px;
+}
+
+/* New Year snow (Dec 25 - Jan 5), enabled in Appearance settings */
+.snow-layer {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 9999;
+}
+.snow-flake {
+    position: absolute;
+    top: -12px;
+    border-radius: 50%;
+    background: #ffffff;
+    filter: blur(0.3px);
+    animation-name: snow-fall;
+    animation-timing-function: linear;
+    animation-iteration-count: infinite;
+    will-change: transform;
+}
+@keyframes snow-fall {
+    0% {
+        transform: translate3d(0, -12px, 0);
+    }
+    50% {
+        transform: translate3d(var(--snow-drift, 0px), 52vh, 0);
+    }
+    100% {
+        transform: translate3d(0, 105vh, 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .snow-flake {
+        animation: none;
+        display: none;
+    }
+}

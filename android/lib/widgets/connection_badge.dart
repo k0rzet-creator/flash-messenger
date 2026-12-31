@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../state/presence.dart';
 
@@ -16,9 +17,9 @@ class ConnectionBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (status) {
-      RealtimeStatus.online => (FlashColors.green, 'онлайн'),
-      RealtimeStatus.connecting => (FlashColors.yellow, 'подключение'),
-      RealtimeStatus.offline => (FlashColors.textMuted, 'офлайн'),
+      RealtimeStatus.online => (FlashColors.green, tr('онлайн', 'online')),
+      RealtimeStatus.connecting => (FlashColors.yellow, tr('подключение', 'connecting')),
+      RealtimeStatus.offline => (FlashColors.textMuted, tr('офлайн', 'offline')),
     };
 
     if (compact) {

@@ -8,6 +8,7 @@ import { AuthScreen } from "./screens/AuthScreen";
 import { Sidebar } from "./screens/Sidebar";
 import { ChatPane } from "./screens/ChatPane";
 import { Settings } from "./screens/Settings";
+import { SnowOverlay } from "./components/SnowOverlay";
 import { CallOverlay } from "./components/CallOverlay";
 import { MediaViewer } from "./components/MediaViewer";
 import { ProfileModal } from "./components/ProfileModal";
@@ -136,6 +137,7 @@ export function App() {
         return (
             <>
                 <AuthScreen />
+                <SnowOverlay />
                 <Toasts />
             </>
         );
@@ -152,6 +154,7 @@ export function App() {
             <CreateChatModal />
             <MediaViewer />
             <CallOverlay />
+            <SnowOverlay />
             <Toasts />
         </>
     );

@@ -16,6 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
 
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../core/user_name_style.dart';
 import '../models/chat.dart';
@@ -535,8 +536,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: active
-                            ? Theme.of(context).colorScheme.primary
-                            : FlashColors.surfaceHigh,
+                            ? FlashTheme.selectedFill(context)
+                            : Theme.of(context).colorScheme.surfaceContainerHigh,
                       ),
                       child: Text(emoji, style: const TextStyle(fontSize: 20)),
                     ),
@@ -645,16 +646,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final blockedReason = chat == null
         ? null
         : chat.isMuted
-        ? 'Вы не можете писать в этом чате'
+        ? tr('Вы не можете писать в этом чате', 'You cannot write in this chat')
         : chat.type == 'channel' && chat.role != 'admin'
-        ? 'В канале пишут только администраторы'
+        ? tr('В канале пишут только администраторы', 'Only admins can post in channels')
         : null;
     final accent = Theme.of(context).colorScheme.primary;
     final canOpenProfile =
         chat != null && chat.isDirect && chat.otherUser != null;
 
     return Scaffold(
-      backgroundColor: FlashColors.bg,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       extendBodyBehindAppBar: true,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -662,25 +663,25 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          tooltip: 'Назад',
+          tooltip: tr('Назад', 'Back'),
           onPressed: () => context.pop(),
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         actions: [
           if (chat != null && !chat.isDirect)
             IconButton(
-              tooltip: 'Информация о чате',
+              tooltip: tr('Информация о чате', 'Chat info'),
               onPressed: () => context.push('/chats/${chat.id}/info'),
               icon: const Icon(Icons.info_outline_rounded),
             ),
           if (canOpenProfile) ...[
             IconButton(
-              tooltip: 'Аудиозвонок',
+              tooltip: tr('Аудиозвонок', 'Voice call'),
               onPressed: () => _startCall(false),
               icon: const Icon(Icons.call_rounded),
             ),
             IconButton(
-              tooltip: 'Видеозвонок',
+              tooltip: tr('Видеозвонок', 'Video call'),
               onPressed: () => _startCall(true),
               icon: const Icon(Icons.videocam_rounded),
             ),
@@ -689,7 +690,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         ],
         titleSpacing: 0,
         title: chat == null
-            ? const Text('Чат')
+            ? Text(tr('Чат', 'Chat'))
             : InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: canOpenProfile
@@ -725,9 +726,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             ),
                             Text(
                               _typingName != null
-                                  ? 'печатает…'
+                                  ? tr('печатает…', 'typing…')
                                   : chat.isDirect
-                                  ? (online ? 'в сети' : 'не в сети')
+                                  ? (online
+                                        ? appearance.onlineText('в сети', 'online')
+                                        : appearance.awayText('не в сети', 'offline'))
                                   : chat.typeLabel,
                               style: TextStyle(
                                 color: _typingName != null || online
@@ -956,6 +959,8 @@ class _MessageBubble extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final m3 = FlashTheme.isMaterialYou(context);
+    final onMine = FlashTheme.onMineFill(context);
     final hasFile = message.fileId != null;
     final showText = message.decryptionFailed || message.text.isNotEmpty;
     final isSticker = message.isSticker;
@@ -1010,10 +1015,10 @@ class _MessageBubble extends StatelessWidget {
           if (hasFile) const SizedBox(height: 5),
           Text(
             message.decryptionFailed
-                ? 'Не удалось расшифровать сообщение'
+                ? tr('Не удалось расшифровать сообщение', 'Could not decrypt the message')
                 : message.text,
             style: TextStyle(
-              color: isMine ? Colors.white : FlashColors.textPrimary,
+              color: isMine ? onMine : scheme.onSurface,
               fontSize: 14.5,
               height: 1.35,
               fontStyle: message.decryptionFailed
@@ -1024,9 +1029,11 @@ class _MessageBubble extends StatelessWidget {
         ],
         if (!hasFile && !showText)
           Text(
-            'Стикер',
+            tr('Стикер', 'Sticker'),
             style: TextStyle(
-              color: isMine ? Colors.white70 : FlashColors.textSecondary,
+              color: isMine
+                  ? onMine.withValues(alpha: 0.75)
+                  : scheme.onSurfaceVariant,
               fontSize: 14,
               fontStyle: FontStyle.italic,
             ),
@@ -1039,16 +1046,18 @@ class _MessageBubble extends StatelessWidget {
               Text(
                 time,
                 style: TextStyle(
-                  color: isMine ? Colors.white70 : FlashColors.textSecondary,
+                  color: isMine
+                      ? onMine.withValues(alpha: 0.7)
+                      : scheme.onSurfaceVariant,
                   fontSize: 10,
                 ),
               ),
               if (isMine) ...[
                 const SizedBox(width: 4),
-                const Icon(
+                Icon(
                   Icons.done_all_rounded,
                   size: 13,
-                  color: Colors.white70,
+                  color: onMine.withValues(alpha: 0.7),
                 ),
               ],
             ],
@@ -1081,16 +1090,24 @@ class _MessageBubble extends StatelessWidget {
                         ? EdgeInsets.zero
                         : const EdgeInsets.fromLTRB(12, 8, 12, 6),
                     decoration: BoxDecoration(
-                      color: isMine ? scheme.primary : FlashColors.surfaceHigh,
+                      color: isMine
+                          ? FlashTheme.mineFill(context)
+                          : (m3
+                                ? scheme.surfaceContainerHighest
+                                : scheme.surfaceContainerHigh),
                       borderRadius: BorderRadius.only(
-                        topLeft: const Radius.circular(16),
-                        topRight: const Radius.circular(16),
-                        bottomLeft: Radius.circular(isMine ? 16 : 4),
-                        bottomRight: Radius.circular(isMine ? 4 : 16),
+                        topLeft: const Radius.circular(18),
+                        topRight: const Radius.circular(18),
+                        bottomLeft: Radius.circular(isMine ? 18 : 5),
+                        bottomRight: Radius.circular(isMine ? 5 : 18),
                       ),
                       border: isMine
                           ? null
-                          : Border.all(color: FlashColors.border),
+                          : Border.all(
+                              color: scheme.outlineVariant.withValues(
+                                alpha: m3 ? 0.18 : 0.3,
+                              ),
+                            ),
                     ),
                     child: content,
                   ),
@@ -1117,17 +1134,19 @@ class _MessageBubble extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: mine
                           ? scheme.primary.withValues(alpha: 0.22)
-                          : FlashColors.surfaceHigh,
+                          : scheme.surfaceContainerHigh,
                       borderRadius: BorderRadius.circular(999),
                       border: Border.all(
-                        color: mine ? scheme.primary : FlashColors.border,
+                        color: mine
+                            ? scheme.primary
+                            : scheme.outlineVariant.withValues(alpha: 0.35),
                       ),
                     ),
                     child: Text(
                       '${reaction.emoji} ${reaction.count}',
                       style: TextStyle(
                         fontSize: 11.5,
-                        color: mine ? scheme.primary : FlashColors.textPrimary,
+                        color: mine ? scheme.primary : scheme.onSurface,
                       ),
                     ),
                   ),
@@ -1148,22 +1167,26 @@ class _ReplyPreview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final onMine = FlashTheme.onMineFill(context);
     final text = replyTo.isSticker
-        ? 'Стикер'
+        ? tr('Стикер', 'Sticker')
         : replyTo.text.trim().isEmpty
-        ? (replyTo.fileId != null ? 'Вложение' : 'Сообщение')
+        ? (replyTo.fileId != null
+              ? tr('Вложение', 'Attachment')
+              : tr('Сообщение', 'Message'))
         : replyTo.text;
     return Container(
       margin: const EdgeInsets.only(bottom: 5),
       padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
       decoration: BoxDecoration(
-        color: isMine ? Colors.black.withValues(alpha: 0.16) : Colors.black26,
+        color: isMine
+            ? Colors.black.withValues(alpha: 0.18)
+            : scheme.surfaceContainerHighest.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(8),
         border: Border(
           left: BorderSide(
-            color: isMine
-                ? Colors.white
-                : Theme.of(context).colorScheme.primary,
+            color: isMine ? onMine : scheme.primary,
             width: 3,
           ),
         ),
@@ -1174,14 +1197,12 @@ class _ReplyPreview extends StatelessWidget {
         children: [
           Text(
             replyTo.senderUsername.isEmpty
-                ? 'Сообщение'
+                ? tr('Сообщение', 'Message')
                 : replyTo.senderUsername,
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w700,
-              color: isMine
-                  ? Colors.white
-                  : Theme.of(context).colorScheme.primary,
+              color: isMine ? onMine : scheme.primary,
             ),
           ),
           Text(
@@ -1190,7 +1211,9 @@ class _ReplyPreview extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: 11.5,
-              color: isMine ? Colors.white70 : FlashColors.textSecondary,
+              color: isMine
+                  ? onMine.withValues(alpha: 0.75)
+                  : scheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -1284,14 +1307,17 @@ class _VoiceMessageState extends ConsumerState<_VoiceMessage> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
+    final scheme = Theme.of(context).colorScheme;
+    final accent = scheme.primary;
+    final onMine = FlashTheme.onMineFill(context);
+    final mineFill = FlashTheme.mineFill(context);
     final total = _total.inMilliseconds > 0
         ? _total.inMilliseconds
         : widget.durationMs;
     final progress = total <= 0
         ? 0.0
         : (_position.inMilliseconds / total).clamp(0.0, 1.0);
-    final dim = widget.isMine ? Colors.white70 : FlashColors.textSecondary;
+    final dim = widget.isMine ? onMine.withValues(alpha: 0.75) : scheme.onSurfaceVariant;
     return SizedBox(
       width: 220,
       child: Row(
@@ -1303,12 +1329,12 @@ class _VoiceMessageState extends ConsumerState<_VoiceMessage> {
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                color: widget.isMine ? Colors.white : accent,
+                color: widget.isMine ? onMine : accent,
                 shape: BoxShape.circle,
               ),
               child: Icon(
                 _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                color: widget.isMine ? accent : Colors.white,
+                color: widget.isMine ? mineFill : scheme.onPrimary,
                 size: 22,
               ),
             ),
@@ -1326,13 +1352,13 @@ class _VoiceMessageState extends ConsumerState<_VoiceMessage> {
                     minHeight: 4,
                     backgroundColor: dim.withValues(alpha: 0.3),
                     valueColor: AlwaysStoppedAnimation<Color>(
-                      widget.isMine ? Colors.white : accent,
+                      widget.isMine ? onMine : accent,
                     ),
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${_format(_position.inSeconds > 0 ? _position : _total)} · голосовое',
+                  '${_format(_position.inSeconds > 0 ? _position : _total)} · ${tr('голосовое', 'voice')}',
                   style: TextStyle(fontSize: 10.5, color: dim),
                 ),
               ],
@@ -1561,14 +1587,18 @@ class _AttachmentView extends ConsumerWidget {
           Icon(
             Icons.broken_image_outlined,
             size: 18,
-            color: isMine ? Colors.white70 : FlashColors.red,
+            color: isMine
+                ? FlashTheme.onMineFill(context).withValues(alpha: 0.7)
+                : Theme.of(context).colorScheme.error,
           ),
           const SizedBox(width: 6),
           Text(
-            'Файл недоступен',
+            tr('Файл недоступен', 'File unavailable'),
             style: TextStyle(
               fontSize: 12,
-              color: isMine ? Colors.white70 : FlashColors.textSecondary,
+              color: isMine
+                  ? FlashTheme.onMineFill(context).withValues(alpha: 0.7)
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ],
@@ -1707,6 +1737,8 @@ class _AttachmentContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final onMine = FlashTheme.onMineFill(context);
     return SizedBox(
       width: isSticker ? 150 : 230,
       child: ClipRRect(
@@ -1769,7 +1801,7 @@ class _AttachmentContent extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: isMine
                         ? Colors.black.withValues(alpha: 0.16)
-                        : Colors.black.withValues(alpha: 0.22),
+                        : scheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Row(
@@ -1777,9 +1809,7 @@ class _AttachmentContent extends StatelessWidget {
                       Icon(
                         _iconFor(bytes),
                         size: 28,
-                        color: isMine
-                            ? Colors.white
-                            : FlashColors.textSecondary,
+                        color: isMine ? onMine : scheme.onSurfaceVariant,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -1794,19 +1824,17 @@ class _AttachmentContent extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: isMine
-                                    ? Colors.white
-                                    : FlashColors.textPrimary,
+                                color: isMine ? onMine : scheme.onSurface,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Нажмите, чтобы открыть',
+                              tr('Нажмите, чтобы открыть', 'Tap to open'),
                               style: TextStyle(
                                 fontSize: 10.5,
                                 color: isMine
-                                    ? Colors.white70
-                                    : FlashColors.textSecondary,
+                                    ? onMine.withValues(alpha: 0.75)
+                                    : scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
@@ -1932,6 +1960,13 @@ class _Composer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final m3 = FlashTheme.isMaterialYou(context);
+    final accent = m3 ? scheme.primary : this.accent;
+    final onAccent = m3 ? scheme.onPrimary : Colors.white;
+    final fieldRadius = BorderRadius.circular(
+      (FlashTheme.radiusOf(context) + 8).clamp(14, 28).toDouble(),
+    );
     return SafeArea(
       top: false,
       child: Column(
@@ -1943,7 +1978,7 @@ class _Composer extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
                 decoration: BoxDecoration(
-                  color: FlashColors.surfaceHigh.withValues(alpha: 0.94),
+                  color: scheme.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -1964,7 +1999,7 @@ class _Composer extends StatelessWidget {
                         children: [
                           Text(
                             replyTo!.senderUsername.isEmpty
-                                ? 'Ответ'
+                                ? tr('Ответ', 'Reply')
                                 : replyTo!.senderUsername,
                             style: TextStyle(
                               fontSize: 11,
@@ -1974,22 +2009,22 @@ class _Composer extends StatelessWidget {
                           ),
                           Text(
                             replyTo!.isSticker
-                                ? 'Стикер'
+                                ? tr('Стикер', 'Sticker')
                                 : replyTo!.text.trim().isEmpty
-                                ? 'Вложение'
+                                ? tr('Вложение', 'Attachment')
                                 : replyTo!.text,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: FlashColors.textSecondary,
+                              color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Отменить ответ',
+                      tooltip: tr('Отменить ответ', 'Cancel reply'),
                       onPressed: onCancelReply,
                       icon: const Icon(Icons.close_rounded, size: 18),
                     ),
@@ -2003,9 +2038,11 @@ class _Composer extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.16),
+                  color: FlashTheme.selectedFill(context).withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: accent.withValues(alpha: 0.6)),
+                  border: Border.all(
+                    color: accent.withValues(alpha: 0.4),
+                  ),
                 ),
                 child: Row(
                   children: [
@@ -2023,15 +2060,15 @@ class _Composer extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Запись голосового…',
-                        style: TextStyle(color: FlashColors.textSecondary),
+                        tr('Запись голосового…', 'Recording voice…'),
+                        style: TextStyle(color: scheme.onSurfaceVariant),
                       ),
                     ),
                     TextButton(
                       onPressed: onVoice,
-                      child: const Text('Отправить'),
+                      child: Text(tr('Отправить', 'Send')),
                     ),
                   ],
                 ),
@@ -2044,14 +2081,16 @@ class _Composer extends StatelessWidget {
               children: [
                 _FloatingButton(
                   icon: Icons.add_rounded,
-                  tooltip: 'Прикрепить',
+                  tooltip: tr('Прикрепить', 'Attach'),
                   enabled: enabled && !sending && !recording,
                   onTap: onAttach,
                 ),
                 const SizedBox(width: 6),
                 _FloatingButton(
                   icon: recording ? Icons.stop_rounded : Icons.mic_rounded,
-                  tooltip: recording ? 'Отправить голосовое' : 'Голосовое',
+                  tooltip: recording
+                      ? tr('Отправить голосовое', 'Send voice message')
+                      : tr('Голосовое', 'Voice message'),
                   enabled: enabled && !sending,
                   onTap: onVoice,
                 ),
@@ -2067,33 +2106,33 @@ class _Composer extends StatelessWidget {
                     decoration: InputDecoration(
                       hintText: hint,
                       filled: true,
-                      fillColor: FlashColors.surfaceHigh.withValues(
-                        alpha: 0.94,
-                      ),
+                      fillColor: scheme.surfaceContainerHigh,
                       contentPadding: const EdgeInsets.symmetric(
                         horizontal: 16,
                         vertical: 12,
                       ),
                       suffixIcon: IconButton(
-                        tooltip: 'Стикеры',
+                        tooltip: tr('Стикеры', 'Stickers'),
                         onPressed: enabled && !sending ? onStickers : null,
-                        icon: const Icon(
+                        icon: Icon(
                           Icons.emoji_emotions_outlined,
                           size: 20,
-                          color: FlashColors.textSecondary,
+                          color: scheme.onSurfaceVariant,
                         ),
                       ),
                       border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
+                        borderRadius: fieldRadius,
                         borderSide: BorderSide.none,
                       ),
                       enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: const BorderSide(color: FlashColors.border),
+                        borderRadius: fieldRadius,
+                        borderSide: BorderSide(
+                          color: scheme.outlineVariant.withValues(alpha: 0.4),
+                        ),
                       ),
                       focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(22),
-                        borderSide: BorderSide(color: accent, width: 1.2),
+                        borderRadius: fieldRadius,
+                        borderSide: BorderSide(color: accent, width: 1.4),
                       ),
                     ),
                   ),
@@ -2103,21 +2142,29 @@ class _Composer extends StatelessWidget {
                   width: 46,
                   height: 46,
                   child: IconButton.filled(
-                    tooltip: 'Отправить',
+                    tooltip: tr('Отправить', 'Send'),
                     onPressed: enabled && canSend && !sending ? onSend : null,
                     style: IconButton.styleFrom(
                       backgroundColor: accent,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: FlashColors.surfaceHigher,
-                      disabledForegroundColor: FlashColors.textMuted,
+                      foregroundColor: onAccent,
+                      disabledBackgroundColor: scheme.surfaceContainerHighest,
+                      disabledForegroundColor: scheme.onSurfaceVariant
+                          .withValues(alpha: 0.5),
+                      shape: m3
+                          ? const CircleBorder()
+                          : RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(
+                                FlashTheme.radiusOf(context),
+                              ),
+                            ),
                     ),
                     icon: sending
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 18,
                             height: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: onAccent,
                             ),
                           )
                         : const Icon(Icons.arrow_upward_rounded),
@@ -2147,6 +2194,7 @@ class _FloatingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return SizedBox(
       width: 46,
       height: 46,
@@ -2154,10 +2202,13 @@ class _FloatingButton extends StatelessWidget {
         tooltip: tooltip,
         onPressed: enabled ? onTap : null,
         style: IconButton.styleFrom(
-          backgroundColor: FlashColors.surfaceHigh.withValues(alpha: 0.94),
-          foregroundColor: FlashColors.textSecondary,
-          disabledBackgroundColor: FlashColors.surfaceHigh.withValues(
-            alpha: 0.6,
+          backgroundColor: scheme.surfaceContainerHigh,
+          foregroundColor: scheme.onSurfaceVariant,
+          disabledBackgroundColor: scheme.surfaceContainerHigh.withValues(
+            alpha: 0.5,
+          ),
+          disabledForegroundColor: scheme.onSurfaceVariant.withValues(
+            alpha: 0.4,
           ),
           shape: const CircleBorder(),
         ),

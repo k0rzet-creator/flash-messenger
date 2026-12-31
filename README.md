@@ -98,7 +98,12 @@ There are no corporations reading your messages. No algorithms tracking your int
 
 ### Personality
 - 12 gradient name styles
-- Accent colors and themes
+- Accent colors, dark/light themes and the built-in **Material You** style (Material 3 tonal palette generated from the accent)
+- Custom corner radius (0–28 px) for cards, messages, inputs, buttons and sheets
+- Ready-made style presets (Flash, Material You, Neon, Paper, Wine, Graphite)
+- Custom status words: replace “online” and “last seen” in the UI with any text you type (stored locally only)
+- Russian and English interface (web + Android), with a separate **Language** tab in settings
+- New Year snow from December 25 to January 5 (web + Android, can be turned off in Appearance)
 - Minimal monochrome first-launch splash
 - Small easter eggs
 - Native notifications on Android, Windows and Web
@@ -117,6 +122,7 @@ flash-messenger/
 ├── server/                  # Server (Node.js)
 │   ├── server.js
 │   ├── privacy.json         # Server privacy policy (shown at /privacy)
+│   ├── app-version.json     # Latest Android build for optional updates
 │   ├── server.json.example  # Config template
 │   └── public/              # Static files (web client, landing)
 │       ├── index.html
@@ -203,6 +209,25 @@ The official Flash server is running at:
 
 Download the latest `.exe` (Windows) or `.apk` (Android) from [Releases](../../releases) or from the official website.
 
+### Optional Android updates
+
+The Android client checks `GET /api/app-version` after sign-in and shows a non-blocking “Update available” dialog with **Update** and **Later** actions. Nothing is installed silently or forced: choosing “Later” hides that build for 24 hours and the current version keeps working. Tapping **Update** downloads the APK from the server that the user is connected to and hands it to the system package installer. Users can also check manually in **Settings → Updates**.
+
+The server reads the version manifest from `server/app-version.json` (or `FLASH_APP_VERSION=/path/to/file`):
+
+```json
+{
+  "android": {
+    "version": "1.1.0",
+    "build": 14,
+    "url": "/flash-andriod.apk",
+    "notes": { "ru": "…", "en": "…" }
+  }
+}
+```
+
+`build` is compared with the installed build number; `url` may be relative to the server or absolute. Keep `app-version.json` in sync with `android/pubspec.yaml` (`version: X.Y.Z+build`) when releasing a new APK.
+
 ---
 
 ## Privacy policy
@@ -242,6 +267,10 @@ A server owner can override `operator`, `contact`, `intro` or the whole `section
 - [x] Session manager (view and revoke devices)
 - [x] Global search (chats, people, groups, channels)
 - [x] Server privacy policy page and API
+- [x] Material You style, custom corner radius and style presets
+- [x] Custom status words (online / last seen replacements)
+- [x] Russian & English interface
+- [x] Optional Android updates with “Later” (server-driven `/api/app-version`)
 - [ ] Linux / macOS clients
 - [ ] E2EE (Signal Protocol)
 

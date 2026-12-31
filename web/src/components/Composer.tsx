@@ -6,6 +6,7 @@ import { Sheet } from "./ui";
 import { StickerPicker } from "./StickerPicker";
 import { sendMessage, sendTyping } from "../lib/chats";
 import { translateError } from "../lib/errors";
+import { useT } from "../lib/i18n";
 
 type Recording = { mode: "voice" | "video_note"; seconds: number };
 
@@ -18,6 +19,7 @@ export function Composer({
     replyTo: DecryptedMessage | null;
     onCancelReply: () => void;
 }) {
+    const t = useT();
     const [text, setText] = useState("");
     const [files, setFiles] = useState<File[]>([]);
     const [sending, setSending] = useState(false);
@@ -297,7 +299,12 @@ export function Composer({
                     <textarea
                         ref={textarea}
                         rows={1}
-                        placeholder={blocked || (files.length ? `Файлов: ${files.length} - Enter, чтобы отправить` : "Сообщение")}
+                        placeholder={
+                            blocked ||
+                            (files.length
+                                ? t(`Файлов: ${files.length} - Enter, чтобы отправить`, `Files: ${files.length} - Enter to send`)
+                                : t("Сообщение", "Message"))
+                        }
                         value={text}
                         disabled={!!blocked}
                         onChange={(e) => {

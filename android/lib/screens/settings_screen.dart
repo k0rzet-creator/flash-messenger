@@ -4,11 +4,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../core/custom_status.dart';
+import '../core/i18n.dart';
+import '../core/app_updater.dart';
 import '../core/user_name_style.dart';
 import '../state/app_controller.dart';
 import '../state/appearance_controller.dart';
 import '../state/presence.dart';
 import '../widgets/connection_badge.dart';
+import '../widgets/update_prompt.dart';
 import '../widgets/user_avatar.dart';
 import 'privacy_screen.dart';
 
@@ -32,7 +35,7 @@ class SettingsScreen extends ConsumerWidget {
           ? null
           : AppBar(
               leading: IconButton(
-                tooltip: 'Назад',
+                tooltip: tr('Назад', 'Back'),
                 onPressed: () {
                   if (context.canPop()) {
                     context.pop();
@@ -42,7 +45,7 @@ class SettingsScreen extends ConsumerWidget {
                 },
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
-              title: const Text('Настройки'),
+              title: Text(tr('Настройки', 'Settings')),
             ),
       body: SafeArea(
         bottom: !embedded,
@@ -55,11 +58,11 @@ class SettingsScreen extends ConsumerWidget {
           ),
           children: [
             if (embedded) ...[
-              const Padding(
-                padding: EdgeInsets.fromLTRB(4, 0, 4, 16),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                 child: Text(
-                  'Настройки',
-                  style: TextStyle(
+                  tr('Настройки', 'Settings'),
+                  style: const TextStyle(
                     fontSize: 26,
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.5,
@@ -79,7 +82,7 @@ class SettingsScreen extends ConsumerWidget {
                   child: Row(
                     children: [
                       UserAvatar(
-                        name: user?.label ?? 'Гость',
+                        name: user?.label ?? tr('Гость', 'Guest'),
                         imageUrl: avatarUrl,
                         size: 64,
                       ),
@@ -92,7 +95,7 @@ class SettingsScreen extends ConsumerWidget {
                               children: [
                                 Flexible(
                                   child: StyledUserName(
-                                    user?.label ?? 'Не выполнен вход',
+                                    user?.label ?? tr('Не выполнен вход', 'Not signed in'),
                                     styleId: user?.nameStyle,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -110,15 +113,13 @@ class SettingsScreen extends ConsumerWidget {
                                       vertical: 2,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .primary,
+                                      color: FlashTheme.selectedFill(context),
                                       borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       user!.badge!,
-                                      style: const TextStyle(
-                                        color: Colors.white,
+                                      style: TextStyle(
+                                        color: FlashTheme.onSelectedFill(context),
                                         fontSize: 9,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -169,16 +170,30 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('Оформление'),
+            _SectionLabel(tr('Язык', 'Language')),
+            _Card(
+              child: ListTile(
+                leading: const Icon(Icons.translate_rounded),
+                title: Text(tr('Язык интерфейса', 'Interface language')),
+                subtitle: Text(appearance.isEnglish ? 'English' : 'Русский'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => context.push('/settings/language'),
+              ),
+            ),
+            const SizedBox(height: 22),
+            _SectionLabel(tr('Оформление', 'Appearance')),
             _Card(
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.palette_outlined),
-                    title: const Text('Цвет, обои и текст'),
+                    title: Text(tr('Стиль, цвет, скругления и обои', 'Style, colour, radius and wallpaper')),
                     subtitle: Text(
-                      '${_accentName(appearance)} · '
-                      '${appearance.hasCustomWallpaper ? 'Свои обои' : appearance.wallpaperPreset.name}',
+                      '${appearance.isMaterialYou ? 'Material You' : 'Flash Dark'} · '
+                      '${_accentName(appearance)} · ${appearance.radius.round()} px · '
+                      '${appearance.hasCustomWallpaper ? tr('Свои обои', 'Custom wallpaper') : (appearance.isEnglish ? appearance.wallpaperPreset.id : appearance.wallpaperPreset.name)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     trailing: Container(
                       width: 26,
@@ -195,24 +210,24 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('Стикеры'),
+            _SectionLabel(tr('Стикеры', 'Stickers')),
             _Card(
               child: ListTile(
                 leading: const Icon(Icons.emoji_emotions_outlined),
-                title: const Text('Стикер-паки'),
-                subtitle: const Text('Создание и загрузка своих стикеров'),
+                title: Text(tr('Стикер-паки', 'Sticker packs')),
+                subtitle: Text(tr('Создание и загрузка своих стикеров', 'Create and upload your own stickers')),
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => context.push('/stickers'),
               ),
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('Сервер'),
+            _SectionLabel(tr('Сервер', 'Server')),
             _Card(
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.dns_rounded),
-                    title: Text(profile?.displayName ?? 'Сервер не выбран'),
+                    title: Text(profile?.displayName ?? tr('Сервер не выбран', 'No server selected')),
                     subtitle: Text(
                       profile?.baseUrl ?? '—',
                       maxLines: 1,
@@ -223,16 +238,16 @@ class SettingsScreen extends ConsumerWidget {
                   const Divider(indent: 16, endIndent: 16),
                   ListTile(
                     leading: const Icon(Icons.swap_horiz_rounded),
-                    title: const Text('Сменить сервер'),
-                    subtitle: const Text('Профили и аккаунты'),
+                    title: Text(tr('Сменить сервер', 'Change server')),
+                    subtitle: Text(tr('Профили и аккаунты', 'Profiles and accounts')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.go('/servers'),
                   ),
                   const Divider(indent: 16, endIndent: 16),
                   ListTile(
                     leading: const Icon(Icons.privacy_tip_outlined),
-                    title: const Text('Политика конфиденциальности'),
-                    subtitle: const Text('Политика этого сервера'),
+                    title: Text(tr('Политика конфиденциальности', 'Privacy policy')),
+                    subtitle: Text(tr('Политика этого сервера', 'Policy of this server')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: profile == null
                         ? null
@@ -246,14 +261,30 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 22),
-            const _SectionLabel('Аккаунт'),
+            _SectionLabel(tr('Обновления', 'Updates')),
+            _Card(
+              child: ListTile(
+                leading: Icon(Icons.system_update_rounded, color: Theme.of(context).colorScheme.primary),
+                title: Text(tr('Проверить обновления', 'Check for updates')),
+                subtitle: Text(
+                  tr(
+                    'Установлена версия $kAppVersionName (сборка $kAppVersionBuild). Обновления необязательны.',
+                    'Installed version $kAppVersionName (build $kAppVersionBuild). Updates are optional.',
+                  ),
+                ),
+                trailing: const Icon(Icons.refresh_rounded),
+                onTap: () => checkForUpdatesManually(context, ref),
+              ),
+            ),
+            const SizedBox(height: 22),
+            _SectionLabel(tr('Аккаунт', 'Account')),
             _Card(
               child: Column(
                 children: [
                   ListTile(
                     leading: const Icon(Icons.devices_rounded),
-                    title: const Text('Активные сессии'),
-                    subtitle: const Text('Устройства с доступом к аккаунту'),
+                    title: Text(tr('Активные сессии', 'Active sessions')),
+                    subtitle: Text(tr('Устройства с доступом к аккаунту', 'Devices with access to your account')),
                     trailing: const Icon(Icons.chevron_right_rounded),
                     onTap: () => context.push('/settings/sessions'),
                   ),
@@ -263,11 +294,11 @@ class SettingsScreen extends ConsumerWidget {
                       Icons.logout_rounded,
                       color: FlashColors.red,
                     ),
-                    title: const Text(
-                      'Выйти из аккаунта',
-                      style: TextStyle(color: FlashColors.red),
+                    title: Text(
+                      tr('Выйти из аккаунта', 'Sign out'),
+                      style: const TextStyle(color: FlashColors.red),
                     ),
-                    subtitle: const Text('Сессия будет удалена с устройства'),
+                    subtitle: Text(tr('Сессия будет удалена с устройства', 'The session will be removed from this device')),
                     onTap: () => _confirmLogout(context, ref),
                   ),
                   const Divider(indent: 16, endIndent: 16),
@@ -276,21 +307,24 @@ class SettingsScreen extends ConsumerWidget {
                       Icons.delete_forever_rounded,
                       color: FlashColors.red,
                     ),
-                    title: const Text(
-                      'Удалить аккаунт',
-                      style: TextStyle(color: FlashColors.red),
+                    title: Text(
+                      tr('Удалить аккаунт', 'Delete account'),
+                      style: const TextStyle(color: FlashColors.red),
                     ),
-                    subtitle: const Text('Без возможности восстановления'),
+                    subtitle: Text(tr('Без возможности восстановления', 'This cannot be undone')),
                     onTap: () => _confirmDeleteAccount(context, ref),
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 28),
-            const Center(
+            Center(
               child: Text(
-                'Flash для Android · 1.0',
-                style: TextStyle(color: FlashColors.textMuted, fontSize: 12),
+                'Flash · Android $kAppVersionName ($kAppVersionBuild)',
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontSize: 12,
+                ),
               ),
             ),
             const SizedBox(height: 20),
@@ -306,26 +340,30 @@ class SettingsScreen extends ConsumerWidget {
         return preset.name;
       }
     }
-    return 'Свой цвет';
+    return tr('Свой цвет', 'Custom colour');
   }
 
   Future<void> _confirmLogout(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: FlashColors.surfaceHigh,
-        title: const Text('Выйти?'),
-        content: const Text('Для следующего входа понадобится логин и пароль.'),
+        title: Text(tr('Выйти?', 'Sign out?')),
+        content: Text(
+          tr(
+            'Для следующего входа понадобится логин и пароль.',
+            'You will need your username and password to sign in again.',
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
+            child: Text(tr('Отмена', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Выйти',
-              style: TextStyle(color: FlashColors.red),
+            child: Text(
+              tr('Выйти', 'Sign out'),
+              style: const TextStyle(color: FlashColors.red),
             ),
           ),
         ],
@@ -342,22 +380,23 @@ class SettingsScreen extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: FlashColors.surfaceHigh,
-        title: const Text('Удалить аккаунт?'),
-        content: const Text(
-          'Аккаунт, сообщения и данные будут удалены навсегда. Это действие '
-          'нельзя отменить.',
+        title: Text(tr('Удалить аккаунт?', 'Delete account?')),
+        content: Text(
+          tr(
+            'Аккаунт, сообщения и данные будут удалены навсегда. Это действие нельзя отменить.',
+            'Your account, messages and data will be permanently deleted. This cannot be undone.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Отмена'),
+            child: Text(tr('Отмена', 'Cancel')),
           ),
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text(
-              'Удалить',
-              style: TextStyle(color: FlashColors.red),
+            child: Text(
+              tr('Удалить', 'Delete'),
+              style: const TextStyle(color: FlashColors.red),
             ),
           ),
         ],
@@ -386,12 +425,13 @@ class _Card extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: FlashColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: FlashColors.border),
+        color: scheme.surfaceContainer,
+        borderRadius: BorderRadius.circular(FlashTheme.radiusOf(context) + 4),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: 0.25)),
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
@@ -410,8 +450,8 @@ class _SectionLabel extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
       child: Text(
         text.toUpperCase(),
-        style: const TextStyle(
-          color: FlashColors.textMuted,
+        style: TextStyle(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
           fontSize: 11,
           fontWeight: FontWeight.w700,
           letterSpacing: 0.8,

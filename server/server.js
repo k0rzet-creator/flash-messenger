@@ -605,6 +605,37 @@ app.get("/api/privacy", (req, res) => {
 });
 
 // ============================================
+// Версия приложений: Android-клиент сам решает, показать ли необязательное обновление.
+// Значения по умолчанию можно переопределить в server/app-version.json или через FLASH_APP_VERSION.
+const APP_VERSION_PATH = process.env.FLASH_APP_VERSION || path.join(__dirname, "app-version.json");
+function getAppVersionConfig() {
+    let data = {};
+    try {
+        if (fs.existsSync(APP_VERSION_PATH)) data = JSON.parse(fs.readFileSync(APP_VERSION_PATH, "utf-8"));
+    } catch (e) {
+        logWarn("app-version.json не удалось прочитать: " + e.message);
+    }
+    const android = data && typeof data.android === "object" && data.android ? data.android : {};
+    const build = Number(android.build);
+    return {
+        version: typeof android.version === "string" && android.version ? android.version : "1.1.0",
+        build: Number.isFinite(build) && build > 0 ? Math.floor(build) : 14,
+        url: typeof android.url === "string" && android.url ? android.url : "/flash-andriod.apk",
+        min_build: Number.isFinite(Number(android.min_build)) ? Math.floor(Number(android.min_build)) : 0,
+        notes: android.notes && typeof android.notes === "object"
+            ? { ru: String(android.notes.ru || ""), en: String(android.notes.en || "") }
+            : { ru: "", en: "" },
+        published_at: android.published_at || null,
+    };
+}
+app.get("/api/app-version", (req, res) => {
+    const android = getAppVersionConfig();
+    const base = publicBaseUrl(req);
+    const url = /^https?:\/\//i.test(android.url) ? android.url : base + (android.url.startsWith("/") ? "" : "/") + android.url;
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ android: { ...android, url } });
+});
+
 app.get("/api/vapid-public-key", (req, res) => res.json({ public_key: CONFIG.vapid_public_key || null }));
 app.get("/api/server-info", (req, res) => res.json({
     name: CONFIG.server_name || "Flash",

@@ -18,13 +18,21 @@ export function formatDateDivider(iso: number): string {
     });
 }
 
-export function formatLastSeen(ts?: number): string {
-    if (!ts) return "не в сети";
+export function formatLastSeen(ts?: number, awayLabel?: string, lang: "ru" | "en" = "ru"): string {
+    if (!ts) return lang === "en" ? "offline" : "не в сети";
+    const custom = (awayLabel || "").trim();
+    const prefix = custom || (lang === "en" ? "last seen" : "был(а)");
     const diff = Date.now() - ts;
-    if (diff < 60_000) return "был(а) только что";
-    if (diff < 3_600_000) return `был(а) ${Math.floor(diff / 60_000)} мин назад`;
-    if (diff < 86_400_000) return `был(а) ${Math.floor(diff / 3_600_000)} ч назад`;
-    return "был(а) " + new Date(ts).toLocaleDateString("ru-RU", { day: "numeric", month: "short" });
+    if (diff < 60_000) return `${prefix} ${lang === "en" ? "just now" : "только что"}`;
+    if (diff < 3_600_000) {
+        const n = Math.floor(diff / 60_000);
+        return `${prefix} ${n} ${lang === "en" ? "min ago" : "мин назад"}`;
+    }
+    if (diff < 86_400_000) {
+        const n = Math.floor(diff / 3_600_000);
+        return `${prefix} ${n} ${lang === "en" ? "h ago" : "ч назад"}`;
+    }
+    return `${prefix} ${new Date(ts).toLocaleDateString(lang === "en" ? "en-US" : "ru-RU", { day: "numeric", month: "short" })}`;
 }
 
 export function formatChatDate(iso: number): string {

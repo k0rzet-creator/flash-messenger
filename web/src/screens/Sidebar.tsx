@@ -27,6 +27,7 @@ import {
 } from "../lib/chats";
 import { formatChatDate } from "../lib/format";
 import { translateError } from "../lib/errors";
+import { useT } from "../lib/i18n";
 
 const SEARCH_TABS = [
     { id: "chats", label: "Чаты" },
@@ -36,6 +37,13 @@ const SEARCH_TABS = [
 ] as const;
 
 type SearchType = (typeof SEARCH_TABS)[number]["id"];
+
+const TAB_EN: Record<SearchType, string> = {
+    chats: "Chats",
+    users: "People",
+    groups: "Groups",
+    channels: "Channels",
+};
 
 function chatTitle(chat: Chat): string {
     if (chat.type === "direct") return chat.other_user?.display_name || chat.other_user?.username || "Чат";
@@ -51,6 +59,8 @@ export function Sidebar() {
     const user = useStore((s) => s.user);
     const openSettings = useUi((s) => s.openSettings);
     const openCreateChat = useUi((s) => s.openCreateChat);
+    const personalization = useStore((s) => s.personalization);
+    const t = useT();
 
     const [query, setQuery] = useState("");
     const [searchType, setSearchType] = useState<SearchType>("chats");
@@ -192,10 +202,10 @@ export function Sidebar() {
                 <div className="search-wrap">
                     <Icon name="search" size={17} />
                     <input
-                        placeholder="Поиск чатов и людей"
+                        placeholder={t("Поиск чатов и людей", "Search chats and people")}
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        aria-label="Поиск"
+                        aria-label={t("Поиск", "Search")}
                     />
                     {query && (
                         <button className="search-clear" onClick={() => setQuery("")} aria-label="Очистить">
@@ -213,7 +223,7 @@ export function Sidebar() {
                             className={`chip${searchType === tab.id ? " active" : ""}`}
                             onClick={() => setSearchType(tab.id)}
                         >
-                            {tab.label}
+                            {t(tab.label, TAB_EN[tab.id])}
                         </button>
                     ))}
                 </div>
@@ -331,14 +341,16 @@ export function Sidebar() {
                                     <span className={`chat-tile-sub${isOnline ? " online" : ""}`}>
                                         {isDirect
                                             ? isOnline
-                                                ? "в сети"
-                                                : "не в сети"
+                                                ? personalization.onlineLabel.trim() || t("в сети", "online")
+                                                : personalization.awayLabel.trim() || t("не в сети", "offline")
                                             : isSaved
-                                              ? "Сохранённые сообщения"
+                                              ? t("Сохранённые сообщения", "Saved messages")
                                               : chat.type === "channel"
-                                                ? "Канал"
-                                                : "Группа"}
-                                        {!isSaved && chat.role === "admin" && chat.type !== "direct" ? " · админ" : ""}
+                                                ? t("Канал", "Channel")
+                                                : t("Группа", "Group")}
+                                        {!isSaved && chat.role === "admin" && chat.type !== "direct"
+                                            ? t(" · админ", " · admin")
+                                            : ""}
                                     </span>
                                 </span>
                                 {!isDirect && (

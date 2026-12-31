@@ -129,7 +129,12 @@ export interface Personalization {
     accent: string;
     wallpaper: string;
     customWallpaper: string;
-    theme: "dark" | "light";
+    theme: "dark" | "light" | "material_you";
+    radius: number;
+    onlineLabel: string;
+    awayLabel: string;
+    language: "ru" | "en";
+    snow: boolean;
 }
 
 export interface InviteInfo {

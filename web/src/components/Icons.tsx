@@ -194,6 +194,12 @@ const P: Record<string, ReactNode> = {
     ),
     link: <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />,
     arrowRight: <path d="M5 12h14m-7-7 7 7-7 7" />,
+    globe: (
+        <>
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18" />
+        </>
+    ),
 };
 
 interface IconProps extends Omit<SVGProps<SVGSVGElement>, "name"> {

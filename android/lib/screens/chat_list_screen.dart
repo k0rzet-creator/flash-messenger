@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shimmer/shimmer.dart';
 
 import '../core/errors.dart';
+import '../core/i18n.dart';
 import '../core/theme.dart';
 import '../core/user_name_style.dart';
 import '../models/chat.dart';
 import '../state/app_controller.dart';
+import '../state/appearance_controller.dart';
 import '../state/chats_controller.dart';
 import '../state/presence.dart';
 import '../widgets/connection_badge.dart';
@@ -25,6 +27,8 @@ class ChatListScreen extends ConsumerWidget {
     final user = app?.user;
     final chatsAsync = ref.watch(chatsControllerProvider);
     final status = ref.watch(realtimeStatusProvider);
+    ref.watch(appearanceProvider.select((value) => value.value?.language ?? 'ru'));
+    final scheme = Theme.of(context).colorScheme;
 
     final content = SafeArea(
       bottom: !embedded,
@@ -40,8 +44,8 @@ class ChatListScreen extends ConsumerWidget {
           const SizedBox(height: 6),
           Expanded(
             child: RefreshIndicator(
-              color: Theme.of(context).colorScheme.primary,
-              backgroundColor: FlashColors.surfaceHigh,
+              color: scheme.primary,
+              backgroundColor: scheme.surfaceContainerHigh,
               onRefresh: () => _refresh(context, ref),
               child: _buildBody(context, ref, chatsAsync),
             ),
@@ -77,7 +81,7 @@ class ChatListScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Не удалось загрузить чаты',
+              tr('Не удалось загрузить чаты', 'Could not load chats'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 6),
@@ -93,7 +97,7 @@ class ChatListScreen extends ConsumerWidget {
             OutlinedButton.icon(
               onPressed: () => ref.invalidate(chatsControllerProvider),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Повторить'),
+              label: Text(tr('Повторить', 'Retry')),
             ),
           ],
         ),
@@ -122,20 +126,23 @@ class ChatListScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 20),
             Text(
-              'Пока нет чатов',
+              tr('Пока нет чатов', 'No chats yet'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Когда появится первый диалог,\nон отобразится здесь.',
+            Text(
+              tr(
+                'Когда появится первый диалог,\nон отобразится здесь.',
+                'Your first conversation\nwill appear here.',
+              ),
               textAlign: TextAlign.center,
-              style: TextStyle(color: FlashColors.textSecondary, height: 1.5),
+              style: const TextStyle(color: FlashColors.textSecondary, height: 1.5),
             ),
             const SizedBox(height: 18),
             TextButton.icon(
               onPressed: () => _refresh(context, ref),
               icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: const Text('Обновить'),
+              label: Text(tr('Обновить', 'Refresh')),
             ),
           ],
         ),
@@ -204,9 +211,9 @@ class _Header extends StatelessWidget {
                     GestureDetector(
                       onLongPress: () {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('⚡ Пасхалка: ты быстрее молнии!'),
-                            duration: Duration(seconds: 2),
+                          SnackBar(
+                            content: Text(tr('⚡ Пасхалка: ты быстрее молнии!', '⚡ Easter egg: you are faster than lightning!')),
+                            duration: const Duration(seconds: 2),
                           ),
                         );
                       },
@@ -225,7 +232,7 @@ class _Header extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  username == null ? 'Мессенджер' : '@$username',
+                  username == null ? tr('Мессенджер', 'Messenger') : '@$username',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -237,18 +244,18 @@ class _Header extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Поиск',
+            tooltip: tr('Поиск', 'Search'),
             onPressed: () => context.push('/search'),
             icon: const Icon(Icons.search_rounded),
           ),
           IconButton(
-            tooltip: 'Создать группу или канал',
+            tooltip: tr('Создать группу или канал', 'Create group or channel'),
             onPressed: () => context.push('/chats/create'),
             icon: const Icon(Icons.add_rounded),
           ),
           if (!embedded)
             IconButton(
-              tooltip: 'Настройки',
+              tooltip: tr('Настройки', 'Settings'),
               onPressed: () => context.go('/settings'),
               icon: const Icon(Icons.settings_outlined),
             ),
@@ -271,28 +278,34 @@ class _ChatTile extends ConsumerWidget {
     final online =
         chat.isDirect && otherId != null && presence.contains(otherId);
     final avatarUrl = profile?.resolveFileUrl(chat.displayAvatarUrl);
+    final appearance =
+        ref.watch(appearanceProvider).value ?? const AppearanceState();
     final subtitle = chat.isDirect
-        ? (online ? 'в сети' : 'не в сети')
+        ? (online
+              ? appearance.onlineText('в сети', 'online')
+              : appearance.awayText('не в сети', 'offline'))
         : chat.isSaved
-        ? 'Сохранённые сообщения'
-        : (chat.type == 'channel' ? 'Канал' : 'Группа');
+        ? tr('Сохранённые сообщения', 'Saved messages')
+        : (chat.type == 'channel' ? tr('Канал', 'Channel') : tr('Группа', 'Group'));
     final hasUnread = chat.unread > 0;
+    final scheme = Theme.of(context).colorScheme;
+    final tileRadius = BorderRadius.circular(FlashTheme.radiusOf(context) + 4);
 
     return Material(
-      color: FlashColors.surface,
-      borderRadius: BorderRadius.circular(20),
+      color: scheme.surfaceContainer,
+      borderRadius: tileRadius,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: tileRadius,
         onTap: () => context.push('/chats/${chat.id}', extra: chat),
         onLongPress: () => _showActions(context, ref),
         child: Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: tileRadius,
             border: Border.all(
               color: hasUnread
-                  ? Theme.of(context).colorScheme.primaryContainer
-                  : FlashColors.border,
+                  ? scheme.primary.withValues(alpha: 0.45)
+                  : scheme.outlineVariant.withValues(alpha: 0.22),
             ),
           ),
           child: Row(
@@ -303,7 +316,7 @@ class _ChatTile extends ConsumerWidget {
                 size: 54,
                 showOnline: chat.isDirect && chat.otherUser != null,
                 online: online,
-                borderColor: FlashColors.surface,
+                borderColor: scheme.surfaceContainer,
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -337,13 +350,13 @@ class _ChatTile extends ConsumerWidget {
                               vertical: 1,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
+                              color: FlashTheme.selectedFill(context),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               chat.otherUser!.badge!,
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: FlashTheme.onSelectedFill(context),
                                 fontSize: 9,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -382,13 +395,13 @@ class _ChatTile extends ConsumerWidget {
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: Theme.of(context).colorScheme.primary,
+                              color: FlashTheme.selectedFill(context),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
                               chat.unread > 99 ? '99+' : '${chat.unread}',
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: FlashTheme.onSelectedFill(context),
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -407,7 +420,7 @@ class _ChatTile extends ConsumerWidget {
                             style: TextStyle(
                               color: online
                                   ? FlashColors.green
-                                  : FlashColors.textSecondary,
+                                  : scheme.onSurfaceVariant,
                               fontSize: 12.5,
                               fontWeight: online
                                   ? FontWeight.w600
@@ -418,10 +431,10 @@ class _ChatTile extends ConsumerWidget {
                         if (!chat.isSaved &&
                             chat.type != 'direct' &&
                             chat.role == 'admin')
-                          const Text(
-                            'админ',
+                          Text(
+                            tr('админ', 'admin'),
                             style: TextStyle(
-                              color: FlashColors.textMuted,
+                              color: scheme.onSurfaceVariant,
                               fontSize: 10,
                             ),
                           ),

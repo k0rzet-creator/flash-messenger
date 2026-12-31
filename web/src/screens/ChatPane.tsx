@@ -26,6 +26,7 @@ import {
 import { startCall } from "../lib/calls";
 import { formatDateDivider, formatLastSeen, plural } from "../lib/format";
 import { translateError } from "../lib/errors";
+import { useT } from "../lib/i18n";
 
 const QUICK_REACTIONS = ["❤️", "🔥", "😂", "👍", "😮", "😢"];
 
@@ -44,6 +45,8 @@ export function ChatPane() {
     const typing = useStore((s) => s.typing);
     const online = useStore((s) => s.online);
     const user = useStore((s) => s.user);
+    const personalization = useStore((s) => s.personalization);
+    const t = useT();
 
     const openProfile = useUi((s) => s.openProfile);
     const menu = useContextMenu();
@@ -90,8 +93,11 @@ export function ChatPane() {
                     <div className="chat-empty-icon">
                         <Icon name="send" size={38} />
                     </div>
-                    <h2>Выбери чат</h2>
-                    <p>Слева список твоих диалогов, групп и каналов. Или найди кого-нибудь через поиск.</p>
+                    <h2>{t("Выбери чат", "Pick a chat")}</h2>
+                    <p>{t(
+                        "Слева список твоих диалогов, групп и каналов. Или найди кого-нибудь через поиск.",
+                        "Your chats, groups and channels are on the left. Or find someone with search."
+                    )}</p>
                 </div>
             </section>
         );
@@ -100,19 +106,19 @@ export function ChatPane() {
     const isDirect = chat.type === "direct";
     const isSaved = chat.type === "saved";
     const title = isSaved
-        ? "Избранное"
+        ? t("Избранное", "Saved")
         : isDirect
           ? chat.other_user?.display_name || chat.other_user?.username || "Чат"
           : chat.name || "Чат";
     const isOnline = isDirect && !!chat.other_user && !!online[chat.other_user.id];
     const status = isSaved
-        ? "сохранённые сообщения"
+        ? t("сохранённые сообщения", "saved messages")
         : isDirect
           ? isOnline
-              ? "в сети"
+              ? personalization.onlineLabel.trim() || t("в сети", "online")
               : chat.other_user?.last_seen
-                ? formatLastSeen(chat.other_user.last_seen)
-                : "не в сети"
+                ? formatLastSeen(chat.other_user.last_seen, personalization.awayLabel, personalization.language)
+                : t("не в сети", "offline")
           : chat.type === "channel"
             ? "Канал"
             : `${chatInfo?.members.length || 0} ${plural(chatInfo?.members.length || 0, "участник", "участника", "участников")}`;

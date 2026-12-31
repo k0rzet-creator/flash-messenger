@@ -9,6 +9,7 @@ import { getCustomStatus, setCustomStatus, STATUS_PRESETS } from "../lib/customS
 import { api } from "../lib/api";
 import { translateError } from "../lib/errors";
 import { disablePush, enablePush, pushPermission, pushSupported } from "../lib/push";
+import { useT } from "../lib/i18n";
 import {
     addServer,
     logout,
@@ -29,6 +30,15 @@ const ACCENTS = [
     { name: "Лаванда", value: "#a78bfa" },
 ];
 
+const THEME_PRESETS = [
+    { id: "flash-dark", ru: "Flash", en: "Flash", theme: "dark" as const, accent: "#ff2d6f", radius: 16, wallpaper: "default" },
+    { id: "flash-light", ru: "Светлый", en: "Light", theme: "light" as const, accent: "#ff2d6f", radius: 16, wallpaper: "light" },
+    { id: "material-you", ru: "Material You", en: "Material You", theme: "material_you" as const, accent: "#6750a4", radius: 26, wallpaper: "default" },
+    { id: "neon", ru: "Неон", en: "Neon", theme: "dark" as const, accent: "#22d3ee", radius: 22, wallpaper: "night" },
+    { id: "paper", ru: "Бумага", en: "Paper", theme: "light" as const, accent: "#2563eb", radius: 8, wallpaper: "light" },
+    { id: "wine", ru: "Вино", en: "Wine", theme: "dark" as const, accent: "#e11d48", radius: 12, wallpaper: "wine" },
+];
+
 const WALLPAPERS = [
     { id: "default", label: "По умолчанию", value: "transparent" },
     { id: "light", label: "Светлый", value: "#f5f5f7" },
@@ -44,6 +54,7 @@ const WALLPAPERS = [
 const BASE_TABS = [
     { id: "profile", label: "Профиль", icon: "user" },
     { id: "appearance", label: "Оформление", icon: "palette" },
+    { id: "language", label: "Язык", icon: "globe" },
     { id: "sessions", label: "Сессии", icon: "server" },
     { id: "servers", label: "Серверы", icon: "server" },
     { id: "about", label: "О приложении", icon: "info" },
@@ -127,16 +138,23 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
     const activeServerId = useStore((s) => s.activeServerId);
     const personalization = useStore((s) => s.personalization);
     const updatePersonalization = useStore((s) => s.updatePersonalization);
+    const t = useT();
 
     const [tab, setTab] = useState<TabId>("profile");
     const desktop = useMemo(() => getFlashDesktop(), []);
-    const tabs = useMemo(
-        () =>
-            desktop
-                ? [...BASE_TABS, { id: "desktop" as const, label: "Приложение", icon: "settings" as const }]
-                : [...BASE_TABS],
-        [desktop]
-    );
+    const tabs = useMemo(() => {
+        const labels: Record<string, [string, string]> = {
+            profile: ["Профиль", "Profile"],
+            appearance: ["Оформление", "Appearance"],
+            language: ["Язык", "Language"],
+            sessions: ["Сессии", "Sessions"],
+            servers: ["Серверы", "Servers"],
+            about: ["О приложении", "About"],
+            desktop: ["Приложение", "Desktop app"],
+        };
+        const base = BASE_TABS.map((item) => ({ ...item, label: t(labels[item.id][0], labels[item.id][1]) }));
+        return desktop ? [...base, { id: "desktop" as const, label: t("Приложение", "Desktop app"), icon: "settings" as const }] : base;
+    }, [desktop, t]);
     const [desktopSettings, setDesktopSettings] = useState<DesktopSettings | null>(null);
     const [username, setUsername] = useState(user?.username || "");
     const [displayName, setDisplayName] = useState(user?.display_name || "");
@@ -427,28 +445,109 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                 </>
             )}
 
+            {tab === "language" && (
+                <>
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Язык интерфейса", "Interface language")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Выберите язык интерфейса. Изменение применяется сразу и сохраняется в этом браузере.",
+                                "Choose the interface language. The change applies immediately and is saved in this browser."
+                            )}
+                        </p>
+                        <div className="theme-toggle">
+                            <button
+                                className={personalization.language === "ru" ? "active" : ""}
+                                onClick={() => updatePersonalization({ language: "ru" })}
+                            >
+                                Русский
+                            </button>
+                            <button
+                                className={personalization.language === "en" ? "active" : ""}
+                                onClick={() => updatePersonalization({ language: "en" })}
+                            >
+                                English
+                            </button>
+                        </div>
+                    </div>
+                </>
+            )}
+
             {tab === "appearance" && (
                 <>
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Тема", "Theme")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Начните с готового образа или соберите свой: стиль и главный цвет.",
+                                "Start from a ready-made look or build your own: style and main colour."
+                            )}
+                        </p>
                     <div className="field">
-                        <label>Тема</label>
+                        <label>{t("Готовые образы", "Ready-made looks")}</label>
+                        <div className="theme-presets">
+                            {THEME_PRESETS.map((preset) => (
+                                <button
+                                    key={preset.id}
+                                    className={`theme-preset${
+                                        personalization.theme === preset.theme &&
+                                        personalization.accent === preset.accent &&
+                                        Math.round(personalization.radius) === preset.radius
+                                            ? " active"
+                                            : ""
+                                    }`}
+                                    onClick={() =>
+                                        updatePersonalization({
+                                            theme: preset.theme,
+                                            accent: preset.accent,
+                                            radius: preset.radius,
+                                            wallpaper: preset.wallpaper,
+                                            customWallpaper: "",
+                                        })
+                                    }
+                                >
+                                    <span className="theme-preset-dot" style={{ background: preset.accent }} />
+                                    <span className="theme-preset-name">{t(preset.ru, preset.en)}</span>
+                                    <span className="theme-preset-preview" data-theme={preset.theme} />
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="field">
+                        <label>{t("Стиль", "Style")}</label>
                         <div className="theme-toggle">
                             <button
                                 className={personalization.theme === "dark" ? "active" : ""}
                                 onClick={() => updatePersonalization({ theme: "dark" })}
                             >
-                                Тёмная
+                                {t("Тёмная", "Dark")}
                             </button>
                             <button
                                 className={personalization.theme === "light" ? "active" : ""}
                                 onClick={() => updatePersonalization({ theme: "light" })}
                             >
-                                Светлая
+                                {t("Светлая", "Light")}
+                            </button>
+                            <button
+                                className={personalization.theme === "material_you" ? "active" : ""}
+                                onClick={() => updatePersonalization({ theme: "material_you" })}
+                            >
+                                Material You
                             </button>
                         </div>
+                        {personalization.theme === "material_you" && (
+                            <p className="form-hint">
+                                {t(
+                                    "Material You: мягкие тональные цвета и поверхности генерируются из акцента, как в Android Material 3. Меняйте акцент — меняется вся палитра.",
+                                    "Material You: soft tonal colours and surfaces are generated from the accent, like Android Material 3. Change the accent to recolour the whole app."
+                                )}
+                            </p>
+                        )}
                     </div>
 
                     <div className="field">
-                        <label>Акцент</label>
+                        <label>{t("Главный цвет", "Main colour")}</label>
                         <div className="swatches">
                             {ACCENTS.map((accent) => (
                                 <button
@@ -459,11 +558,90 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                                     onClick={() => updatePersonalization({ accent: accent.value })}
                                 />
                             ))}
+                            <label className="swatch swatch-custom" title={t("Свой цвет", "Custom colour")}>
+                                <input
+                                    type="color"
+                                    value={personalization.accent}
+                                    onChange={(e) => updatePersonalization({ accent: e.target.value })}
+                                />
+                            </label>
                         </div>
                     </div>
 
+                    </div>
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Форма", "Shape")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Насколько скруглёнными будут карточки, сообщения, поля и кнопки. Больше — мягче, меньше — строже.",
+                                "How rounded cards, messages, fields and buttons look. More means softer, less means sharper."
+                            )}
+                        </p>
                     <div className="field">
-                        <label>Обои чата</label>
+                        <label>
+                            {t("Скругления", "Corner radius")}: {Math.round(personalization.radius)} px
+                        </label>
+                        <input
+                            className="range"
+                            type="range"
+                            min={0}
+                            max={28}
+                            step={1}
+                            value={personalization.radius}
+                            onChange={(e) => updatePersonalization({ radius: Number(e.target.value) })}
+                        />
+                        <div className="radius-presets">
+                            {[0, 8, 16, 24].map((value) => (
+                                <button
+                                    key={value}
+                                    className={`chip${Math.round(personalization.radius) === value ? " active" : ""}`}
+                                    onClick={() => updatePersonalization({ radius: value })}
+                                >
+                                    {value === 0 ? t("Острые", "Sharp") : `${value} px`}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    </div>
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Слова статусов", "Status words")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Чем заменить «в сети» и «был(а)». Пиши что угодно — эти слова будут показываться только у тебя.",
+                                "What to show instead of “online” and “last seen”. Type anything — these words are shown only in your client."
+                            )}
+                        </p>
+                        <div className="field">
+                            <label>{t("Вместо «В сети»", "Instead of “Online”")}</label>
+                        <input
+                            className="input"
+                            maxLength={40}
+                            placeholder={t("В сети", "Online")}
+                            value={personalization.onlineLabel}
+                            onChange={(e) => updatePersonalization({ onlineLabel: e.target.value.slice(0, 40) })}
+                        />
+                        </div>
+                        <div className="field">
+                            <label>{t("Вместо «Был(а)»", "Instead of “Last seen”")}</label>
+                        <input
+                            className="input"
+                            maxLength={40}
+                            placeholder={t("Был(а)", "Last seen")}
+                            value={personalization.awayLabel}
+                            onChange={(e) => updatePersonalization({ awayLabel: e.target.value.slice(0, 40) })}
+                        />
+                        </div>
+                    </div>
+
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Обои чата", "Chat wallpaper")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Фон за сообщениями в диалогах. Выберите готовый или загрузите свою картинку.",
+                                "Background behind messages in chats. Pick a preset or upload your own image."
+                            )}
+                        </p>
                         <div className="wallpapers">
                             {WALLPAPERS.map((wallpaper) => (
                                 <button
@@ -486,7 +664,7 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                             ))}
                             {personalization.wallpaper === "custom" && personalization.customWallpaper && (
                                 <div className="wallpaper-item active" style={{ backgroundImage: `url(${personalization.customWallpaper})`, backgroundSize: "cover", backgroundPosition: "center" }}>
-                                    <span>Свои</span>
+                                    <span>{t("Свои", "Custom")}</span>
                                 </div>
                             )}
                         </div>
@@ -498,8 +676,32 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                             onChange={(e) => void onWallpaper(e.target.files?.[0])}
                         />
                         <button className="wallpaper-upload" onClick={() => wallpaperInput.current?.click()}>
-                            <Icon name="image" size={15} /> Загрузить свои обои
+                            <Icon name="image" size={15} /> {t("Загрузить свои обои", "Upload custom wallpaper")}
                         </button>
+                    </div>
+
+                    <div className="settings-group">
+                        <h3 className="settings-group-title">{t("Снег", "Snow")}</h3>
+                        <p className="form-hint">
+                            {t(
+                                "Новогодний снег идёт с 25 декабря по 5 января. Его можно выключить — снежинки не мешают нажимать на кнопки.",
+                                "New Year snow falls from December 25 to January 5. You can turn it off — flakes never block clicks."
+                            )}
+                        </p>
+                        <div className="theme-toggle">
+                            <button
+                                className={personalization.snow ? "active" : ""}
+                                onClick={() => updatePersonalization({ snow: true })}
+                            >
+                                {t("Включён", "On")}
+                            </button>
+                            <button
+                                className={!personalization.snow ? "active" : ""}
+                                onClick={() => updatePersonalization({ snow: false })}
+                            >
+                                {t("Выключен", "Off")}
+                            </button>
+                        </div>
                     </div>
 
                     <button
@@ -510,10 +712,13 @@ function SettingsInner({ onClose }: { onClose: () => void }) {
                                 wallpaper: "default",
                                 customWallpaper: "",
                                 theme: "dark",
+                                radius: 16,
+                                onlineLabel: "",
+                                awayLabel: "",
                             })
                         }
                     >
-                        Сбросить оформление
+                        {t("Сбросить оформление", "Reset appearance")}
                     </button>
                 </>
             )}

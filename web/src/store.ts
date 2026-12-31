@@ -15,6 +15,7 @@ import type {
     WsStatus,
 } from "./types";
 import { normalizeServerAddress } from "./lib/api";
+import { materialYouScheme } from "./lib/materialYou";
 
 const STORAGE_KEY = "flash_web_v2";
 const LEGACY_KEY = "flash_state_v1";
@@ -97,7 +98,32 @@ const DEFAULT_PERSONALIZATION: Personalization = {
     wallpaper: "default",
     customWallpaper: "",
     theme: "dark",
+    radius: 16,
+    onlineLabel: "",
+    awayLabel: "",
+    language: "ru",
+    snow: true,
 };
+
+// CSS variables that are overridden by the Material You tonal scheme.
+const M3_VARS = [
+    "bg",
+    "surface",
+    "surface-high",
+    "surface-higher",
+    "surface-hover",
+    "text",
+    "text-secondary",
+    "text-muted",
+    "accent",
+    "accent-hover",
+    "accent-soft",
+    "accent-contrast",
+    "border",
+    "border-strong",
+    "shadow",
+    "shadow-soft",
+];
 
 const EMPTY_CALL: CallState = {
     phase: "idle",
@@ -185,7 +211,12 @@ function loadPersonalization(): Personalization {
         accent: p.accent || DEFAULT_PERSONALIZATION.accent,
         wallpaper: p.wallpaper || "default",
         customWallpaper: p.customWallpaper || "",
-        theme: p.theme === "light" ? "light" : "dark",
+        theme: p.theme === "light" || p.theme === "material_you" ? p.theme : "dark",
+        radius: typeof p.radius === "number" && Number.isFinite(p.radius) ? Math.min(28, Math.max(0, p.radius)) : 16,
+        onlineLabel: typeof p.onlineLabel === "string" ? p.onlineLabel.slice(0, 40) : "",
+        awayLabel: typeof p.awayLabel === "string" ? p.awayLabel.slice(0, 40) : "",
+        language: p.language === "en" ? "en" : "ru",
+        snow: p.snow !== false,
     };
 }
 
@@ -261,11 +292,48 @@ function lighten(hex: string, amount: number) {
 
 export function applyPersonalization(p: Personalization) {
     const root = document.documentElement;
-    root.style.setProperty("--accent", p.accent);
-    root.style.setProperty("--accent-hover", lighten(p.accent, 0.15));
-    root.style.setProperty("--accent-soft", hexToRgba(p.accent, 0.18));
-    root.classList.toggle("light", p.theme === "light");
-    root.style.colorScheme = p.theme;
+    const isMaterial = p.theme === "material_you";
+    const isLight = p.theme === "light";
+
+    for (const name of M3_VARS) root.style.removeProperty(`--${name}`);
+    root.classList.toggle("material-you", isMaterial);
+    root.classList.toggle("light", isLight);
+    root.style.colorScheme = isMaterial ? "dark" : p.theme;
+
+    let effectiveAccent = p.accent;
+    if (isMaterial) {
+        const scheme = materialYouScheme(p.accent, false);
+        effectiveAccent = scheme.accent;
+        root.style.setProperty("--bg", scheme.bg);
+        root.style.setProperty("--surface", scheme.surface);
+        root.style.setProperty("--surface-high", scheme.surfaceHigh);
+        root.style.setProperty("--surface-higher", scheme.surfaceHigher);
+        root.style.setProperty("--surface-hover", scheme.surfaceHover);
+        root.style.setProperty("--text", scheme.text);
+        root.style.setProperty("--text-secondary", scheme.textSecondary);
+        root.style.setProperty("--text-muted", scheme.textMuted);
+        root.style.setProperty("--accent", scheme.accent);
+        root.style.setProperty("--accent-hover", scheme.accentHover);
+        root.style.setProperty("--accent-soft", scheme.accentSoft);
+        root.style.setProperty("--accent-contrast", scheme.accentContrast);
+        root.style.setProperty("--border", scheme.border);
+        root.style.setProperty("--border-strong", scheme.borderStrong);
+        root.style.setProperty("--shadow", scheme.shadow);
+        root.style.setProperty("--shadow-soft", scheme.shadowSoft);
+    } else {
+        root.style.setProperty("--accent", p.accent);
+        root.style.setProperty("--accent-hover", lighten(p.accent, 0.15));
+        root.style.setProperty("--accent-soft", hexToRgba(p.accent, 0.18));
+        root.style.setProperty("--accent-contrast", "#ffffff");
+    }
+
+    // Скругления: единый радиус для карточек, сообщений, кнопок и полей.
+    const r = Math.min(28, Math.max(0, Number.isFinite(p.radius) ? p.radius : 16));
+    root.style.setProperty("--radius-sm", `${Math.max(2, Math.round(r * 0.62))}px`);
+    root.style.setProperty("--radius", `${r}px`);
+    root.style.setProperty("--radius-lg", `${Math.min(32, r + 4)}px`);
+    root.style.setProperty("--radius-xl", `${Math.min(40, r + 12)}px`);
+    root.style.setProperty("--ui-radius", `${r}px`);
 
     let wallpaper = "none";
     if (p.wallpaper === "custom" && p.customWallpaper) wallpaper = `url(${p.customWallpaper})`;
@@ -286,13 +354,18 @@ export function applyPersonalization(p: Personalization) {
     root.style.setProperty("--chat-wallpaper", wallpaper);
 
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", p.theme === "light" ? "#f3f3f7" : "#08080a");
+    if (meta) {
+        meta.setAttribute(
+            "content",
+            isMaterial ? materialYouScheme(p.accent, false).bg : isLight ? "#f3f3f7" : "#08080a"
+        );
+    }
 
     // Windows-клиент: рамка окна подстраивается под тему и акцент из персонализации.
     const flashApp = (
         window as unknown as { flashApp?: { setTheme?: (theme: { accent: string; theme: string }) => void } }
     ).flashApp;
-    flashApp?.setTheme?.({ accent: p.accent, theme: p.theme });
+    flashApp?.setTheme?.({ accent: effectiveAccent, theme: isLight ? "light" : "dark" });
 }
 
 const initialState = initialServers();

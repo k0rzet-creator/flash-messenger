@@ -6,15 +6,19 @@ import { UserName } from "./UserName";
 import { openChat, openDirect } from "../lib/chats";
 import { startCall } from "../lib/calls";
 import { formatLastSeen } from "../lib/format";
+import { useT } from "../lib/i18n";
 
 export function ProfileModal() {
     const profileUser = useUi((s) => s.profileUser);
     const close = useUi((s) => s.closeProfile);
     const online = useStore((s) => (profileUser ? !!s.online[profileUser.id] : false));
     const me = useStore((s) => s.user);
+    const personalization = useStore((s) => s.personalization);
+    const t = useT();
 
     if (!profileUser) return null;
     const isMe = profileUser.id === me?.id;
+    const onlineText = personalization.onlineLabel.trim() || t("в сети", "online");
 
     async function writeMessage() {
         if (!profileUser) return;
@@ -37,7 +41,9 @@ export function ProfileModal() {
                     </div>
                     <div className="username">@{profileUser.username}</div>
                     <div className="username" style={{ marginTop: 3, color: online ? "var(--green)" : "var(--text-muted)" }}>
-                        {online ? "в сети" : formatLastSeen(profileUser.last_seen)}
+                        {online
+                            ? onlineText
+                            : formatLastSeen(profileUser.last_seen, personalization.awayLabel, personalization.language)}
                     </div>
                 </div>
             </div>
